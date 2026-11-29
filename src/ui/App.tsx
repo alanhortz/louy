@@ -3,14 +3,12 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from './actors.ts';
 import { AboutPanel } from './components/AboutPanel.tsx';
-import { AircraftPanel } from './components/AircraftPanel.tsx';
 import { VesselPanel } from './components/VesselPanel.tsx';
 import { SHELVED_LAYERS } from '../machines/scans.layer.ts';
 import { VideoPanel } from './components/VideoPanel.tsx';
 import { CloudPanel, ImageryPanel, OrthophotoPanel } from './components/ImageryPanel.tsx';
 import { DronePanel } from './components/DronePanel.tsx';
 import { SettingsPanel } from './components/SettingsPanel.tsx';
-import { CockpitExit } from './components/CockpitExit.tsx';
 import { TourBar } from './components/TourBar.tsx';
 import { TourFeed } from './components/TourFeed.tsx';
 import { WalkBar } from './components/WalkBar.tsx';
@@ -69,7 +67,6 @@ export function App() {
       <Indicator />
       <StatusChips />
       <Rail />
-      <CockpitExit />
       <WalkBar />
       <TourBar />
       <TourFeed />
@@ -86,7 +83,6 @@ export function App() {
           <DronePanel />
           <VideoPanel />
           <SettingsPanel />
-          <AircraftPanel />
           <VesselPanel />
           <AboutPanel />
         </aside>

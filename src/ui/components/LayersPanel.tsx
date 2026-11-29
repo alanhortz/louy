@@ -1,5 +1,5 @@
 import {
-  ClockIcon, CubeTransparentIcon, HeartIcon, LifebuoyIcon, MapIcon, PaintBrushIcon, PaperAirplaneIcon, PhotoIcon, PuzzlePieceIcon, TagIcon, VideoCameraIcon, ViewColumnsIcon,
+  ClockIcon, CubeTransparentIcon, HeartIcon, LifebuoyIcon, MapIcon, PaintBrushIcon, PhotoIcon, PuzzlePieceIcon, TagIcon, VideoCameraIcon, ViewColumnsIcon,
   GlobeEuropeAfricaIcon, ShieldCheckIcon, TrophyIcon, PlayCircleIcon,
 } from '@heroicons/react/24/outline';
 import { useSelector } from '@xstate/react';
@@ -8,7 +8,6 @@ import { useTranslation } from 'react-i18next';
 import { AERIAL_LABEL, ART_LABEL, BACKED_LABEL, CLOUD_LABEL, FUN_LABEL, OBJECTS_LABEL, ORTHO_LABEL, SURVIVAL_LABEL, type Scan } from '../../domain/scans.ts';
 import { STREET_SOURCE } from '../../domain/streets.ts';
 import { VESSEL_SOURCE } from '../../domain/vessels.ts';
-import { aircraftFeed } from '../../machines/aircraft.machine.ts';
 import { camerasFeed } from '../../machines/cameras.machine.ts';
 import { placesStatus, type LayerFeed } from '../../machines/places.machine.ts';
 import { motorwaysAvailable, motorwaysFeed } from '../../machines/motorways.machine.ts';
@@ -16,7 +15,6 @@ import { AERIAL_LAYER, ART_LAYER, BACKED_LAYER, CLOUD_LAYER, DRONES_LAYER, FUN_L
 import { layerAvailable, layerFeed } from '../../machines/selectionLayer.machine.ts';
 import { streetsCount, streetsFeed, streetsOutOfRange } from '../../machines/streets.machine.ts';
 import { vesselsFeed } from '../../machines/vessels.machine.ts';
-import { AIRCRAFT_SOURCE } from '../../services/aircraft.ts';
 import { FILMS_LABEL } from '../../domain/timeline.ts';
 import { filmsFeed } from '../../machines/films.machine.ts';
 import { CAMERA_SOURCE } from '../../services/cameras.ts';
@@ -132,26 +130,6 @@ function CamerasRow() {
   );
 }
 
-/** Avions en direct : positions relevées toutes les quelques secondes. */
-function AircraftRow() {
-  const { t } = useTranslation();
-  const aircraft = useChild('aircraft');
-  const feed = useSelector(aircraft, aircraftFeed);
-  const total = useSelector(aircraft, (snapshot) => snapshot.context.list.length);
-  const updatedAt = useSelector(aircraft, (snapshot) => snapshot.context.updatedAt);
-
-  return (
-    <LayerRow
-      icon={<PaperAirplaneIcon aria-hidden="true" />}
-      name={t('layers.aircraft')}
-      count={total}
-      feed={feed}
-      meta={`${AIRCRAFT_SOURCE} · ${updatedAt === null ? t('layers.neverPolled') : t('layers.live')}`}
-      onToggle={() => aircraft.send({ type: 'aircraft.toggled' })}
-    />
-  );
-}
-
 function VesselsRow() {
   const { t } = useTranslation();
   const vessels = useChild('vessels');
@@ -255,7 +233,6 @@ export function LayersPanel() {
         <PlacesRow />
         <StreetsRow />
         <CamerasRow />
-        <AircraftRow />
         <VesselsRow />
         <MotorwaysRow />
         <ScanLayerRow layer={AERIAL_LAYER} name={t(AERIAL_LABEL)} icon={<PhotoIcon aria-hidden="true" />} meta={t('layers.aerialMeta')} />

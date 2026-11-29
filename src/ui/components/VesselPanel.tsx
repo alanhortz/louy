@@ -31,9 +31,9 @@ export function VesselPanel() {
   const listed = [...list].sort((a, b) => Number(b.moving) - Number(a.moving) || (b.length ?? 0) - (a.length ?? 0)).slice(0, 40);
 
   return (
-    <Panel id="vessels" title={t('vessels.title')} className="aircraft-panel">
+    <Panel id="vessels" title={t('vessels.title')} className="feature-panel">
       {!enabled && (
-        <div className="aircraft-empty">
+        <div className="feature-empty">
           <p>{t('vessels.pitch')}</p>
           <button type="button" className="scene-btn" onClick={() => actor.send({ type: 'vessels.toggled' })}>
             {t('vessels.show')}
@@ -42,11 +42,11 @@ export function VesselPanel() {
       )}
 
       {enabled && vessel && (
-        <section className="aircraft-card" aria-label={t('vessels.selected')}>
-          <header className="aircraft-card-header">
-            <div className="aircraft-card-title">
-              <span className="aircraft-callsign">{vesselLabel(vessel)}</span>
-              <span className="aircraft-identity">{vessel.place ?? t('vessels.inland')}</span>
+        <section className="feature-card" aria-label={t('vessels.selected')}>
+          <header className="feature-card-header">
+            <div className="feature-card-title">
+              <span className="feature-name">{vesselLabel(vessel)}</span>
+              <span className="feature-identity">{vessel.place ?? t('vessels.inland')}</span>
             </div>
             <button
               type="button"
@@ -57,8 +57,8 @@ export function VesselPanel() {
               ×
             </button>
           </header>
-          <p className="aircraft-phase">{vesselStateLabel(vessel)}</p>
-          <dl className="aircraft-telemetry">
+          <p className="feature-phase">{vesselStateLabel(vessel)}</p>
+          <dl className="feature-details">
             {readings(vessel).map(([label, value]) => (
               <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
             ))}
@@ -79,7 +79,7 @@ export function VesselPanel() {
               : list.length === 0 ? t('vessels.none')
               : t('vessels.count', { count: list.length, underway })}
           </p>
-          <ul className="search-results aircraft-list" aria-label={t('vessels.list')}>
+          <ul className="search-results feature-list" aria-label={t('vessels.list')}>
             {listed.map((item) => (
               <li key={item.id}>
                 <button

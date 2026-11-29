@@ -73,16 +73,16 @@ export function DronePanel() {
   return (
     <Panel id="drones" title={t(DRONES_LABEL)} className="imagery-panel drone-panel">
       {!enabled && (
-        <div className="aircraft-empty">
+        <div className="feature-empty">
           <p>{t('drones.pitch')}</p>
           <button type="button" className="scene-btn" onClick={() => send({ type: 'layers.toggled' })}>{t('drones.show')}</button>
         </div>
       )}
 
       {enabled && flight && summary && (
-        <section className="aircraft-card" aria-label={`${t(DRONES_LABEL)} : ${l(flight, 'name')}`}>
-          <header className="aircraft-card-header">
-            <div className="aircraft-card-title">
+        <section className="feature-card" aria-label={`${t(DRONES_LABEL)} : ${l(flight, 'name')}`}>
+          <header className="feature-card-header">
+            <div className="feature-card-title">
               <span className="imagery-kicker">{flight.drone}</span>
               <span className="imagery-name">{l(flight, 'name')}</span>
             </div>
@@ -99,7 +99,7 @@ export function DronePanel() {
             <button type="button" className="panel-collapse-btn" aria-label={t('drones.deselect')} onClick={() => send({ type: 'layers.dismissed' })}>×</button>
           </header>
           {flight.video && <CameraFeed flight={flight} />}
-          <dl className="aircraft-telemetry imagery-details">
+          <dl className="feature-details imagery-details">
             <div><dt>{t('drones.path')}</dt><dd>{Math.round(summary.metres)} m · {Math.round(summary.seconds)} s</dd></div>
             <div><dt>{t('drones.speed')}</dt><dd>{Math.round(summary.kmh)} km/h</dd></div>
             <div><dt>{t('drones.date')}</dt><dd>{l(flight, 'date') ?? t('drones.unknownDate')}</dd></div>
@@ -121,7 +121,7 @@ export function DronePanel() {
       )}
 
       {enabled && (
-        <ul className="search-results aircraft-list" aria-label={t('drones.list')}>
+        <ul className="search-results feature-list" aria-label={t('drones.list')}>
           {flights.map((item) => (
             <li key={item.id}>
               <button type="button" className="search-result" aria-current={item.id === flight?.id} onClick={() => send({ type: 'layers.picked', id: item.id })}>

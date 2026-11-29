@@ -48,7 +48,7 @@ function DrawnPanel({ name }: { name: string }) {
   return (
     <Panel id={kind.panel} title={t(kind.title)} className="imagery-panel">
       {!enabled && (
-        <div className="aircraft-empty">
+        <div className="feature-empty">
           <p>{t(`imagery.${kind.kind}.pitch`)}</p>
           <button type="button" className="scene-btn" onClick={() => send({ type: 'layers.toggled' })}>
             {t(`imagery.${kind.kind}.show`)}
@@ -57,9 +57,9 @@ function DrawnPanel({ name }: { name: string }) {
       )}
 
       {enabled && scan && (
-        <section className="aircraft-card" aria-label={`${t(kind.label)} : ${l(scan, 'name')}`}>
-          <header className="aircraft-card-header">
-            <div className="aircraft-card-title">
+        <section className="feature-card" aria-label={`${t(kind.label)} : ${l(scan, 'name')}`}>
+          <header className="feature-card-header">
+            <div className="feature-card-title">
               <span className="imagery-kicker">{t(kind.label)}</span>
               <span className="imagery-name">{l(scan, 'name')}</span>
             </div>
@@ -72,7 +72,7 @@ function DrawnPanel({ name }: { name: string }) {
               ×
             </button>
           </header>
-          <dl className="aircraft-telemetry imagery-details">
+          <dl className="feature-details imagery-details">
             <div>
               <dt>{scan.trace ? t('imagery.data') : t('imagery.images')}</dt>
               <dd>
@@ -158,7 +158,7 @@ function DrawnPanel({ name }: { name: string }) {
       )}
 
       {enabled && (
-        <ul className="search-results aircraft-list" aria-label={t('imagery.places', { kind: t(kind.label) })}>
+        <ul className="search-results feature-list" aria-label={t('imagery.places', { kind: t(kind.label) })}>
           {scans.map((item) => (
             <li key={item.id}>
               <button

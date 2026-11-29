@@ -108,26 +108,24 @@
   .cctv-frame-wrap { min-height: 120px; }
 }
 
-/* ---- panneau des avions : carte du vol choisi, recherche, liste ---- */
-.aircraft-panel .panel-body { display: flex; flex-direction: column; gap: 10px; }
-.aircraft-empty { display: flex; flex-direction: column; gap: 10px; font-size: 12px; line-height: 1.5; color: var(--text-secondary); }
-.aircraft-card { display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 10px; border: 1px solid rgba(0, 212, 255, 0.28); border-radius: 10px; background: rgba(0, 212, 255, 0.05); }
-.aircraft-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.aircraft-callsign { display: block; font-family: var(--font-mono); font-size: 18px; font-weight: 600; letter-spacing: 2px; color: var(--text-primary); }
-.aircraft-identity { display: block; margin-top: 2px; font-family: var(--font-mono); font-size: 9px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); }
-.aircraft-phase { font-family: var(--font-mono); font-size: 9px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--accent); }
-.aircraft-telemetry { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
-.aircraft-telemetry dt { font-family: var(--font-mono); font-size: 8px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-dim); }
-.aircraft-telemetry dd { margin-top: 1px; font-family: var(--font-mono); font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text-primary); }
-.aircraft-list { max-height: 220px; overflow-y: auto; }
-.aircraft-list .search-result[aria-current='true'] { border-color: rgba(255, 217, 122, 0.6); }
+/* ---- fiches des panneaux (imagerie, drones, vidéos, bateaux) : la carte de l'élément choisi, la liste ---- */
+.feature-panel .panel-body { display: flex; flex-direction: column; gap: 10px; }
+.feature-empty { display: flex; flex-direction: column; gap: 10px; font-size: 12px; line-height: 1.5; color: var(--text-secondary); }
+.feature-card { display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 10px; border: 1px solid rgba(0, 212, 255, 0.28); border-radius: 10px; background: rgba(0, 212, 255, 0.05); }
+.feature-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.feature-name { display: block; font-family: var(--font-mono); font-size: 18px; font-weight: 600; letter-spacing: 2px; color: var(--text-primary); }
+.feature-identity { display: block; margin-top: 2px; font-family: var(--font-mono); font-size: 9px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); }
+.feature-phase { font-family: var(--font-mono); font-size: 9px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--accent); }
+.feature-details { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+.feature-details dt { font-family: var(--font-mono); font-size: 8px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-dim); }
+.feature-details dd { margin-top: 1px; font-family: var(--font-mono); font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.feature-list { max-height: 220px; overflow-y: auto; }
+.feature-list .search-result[aria-current='true'] { border-color: rgba(255, 217, 122, 0.6); }
 .scene-btn.active { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); }
 
-/* vignette de la fiche : la maquette du type d'appareil, qui tourne sur elle-même */
-.airframe-preview { width: 76px; height: 56px; flex-shrink: 0; border-radius: 8px; background: radial-gradient(ellipse at center, rgba(0, 212, 255, 0.12), rgba(4, 12, 16, 0.5)); border: 1px solid rgba(0, 212, 255, 0.2); }
-.aircraft-card-title { flex: 1; min-width: 0; }
+.feature-card-title { flex: 1; min-width: 0; }
 
-/* panneau de l'imagerie aérienne : la fiche du lieu, sur le gabarit de celle d'un vol */
+/* panneau de l'imagerie aérienne : la fiche du lieu */
 .imagery-panel .panel-body { display: flex; flex-direction: column; gap: 10px; }
 .imagery-kicker { display: block; font-family: var(--font-mono); font-size: 9px; letter-spacing: 2.4px; text-transform: uppercase; color: var(--accent); }
 .imagery-name { display: block; margin-top: 4px; font-size: 16px; font-weight: 600; line-height: 1.25; color: var(--text-primary); }
@@ -137,33 +135,6 @@
 .credit-instagram:hover, .credit-instagram:focus-visible { opacity: 0.8; }
 .imagery-details a { color: var(--text-primary); text-decoration: underline; text-decoration-color: rgba(0, 212, 255, 0.5); text-underline-offset: 2px; }
 .imagery-note { font-size: 12px; line-height: 1.45; color: var(--text-secondary); }
-
-/* fiche d'un vol : photo du type d'appareil, avec sa source */
-.aircraft-photo { margin: 0; }
-.aircraft-photo img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: rgba(4, 12, 16, 0.6); }
-.aircraft-photo figcaption { margin-top: 4px; font-family: var(--font-mono); font-size: 8px; letter-spacing: 0.8px; line-height: 1.4; color: var(--text-dim); }
-.aircraft-photo a { color: var(--text-secondary); text-decoration: underline; text-underline-offset: 2px; }
-/* sans photo, la maquette reprend la largeur de la fiche */
-.aircraft-card > .airframe-preview { width: 100%; height: 96px; }
-
-/* mention militaire : présente, sans attirer l'œil */
-.aircraft-military { margin-left: 8px; padding: 1px 6px; border-radius: 4px; border: 1px solid rgba(190, 200, 150, 0.4); color: #c3cba0; letter-spacing: 1.2px; }
-.aircraft-military[data-military='foreign'] { border-style: dashed; }
-
-/* curseur du temps d'un vol */
-/* liaison du vol : d'où il vient, où il va */
-.aircraft-route { display: grid; grid-template-columns: 1fr auto 1fr; gap: 2px 10px; align-items: center; margin: 0; }
-.aircraft-route-end { display: flex; flex-direction: column; min-width: 0; }
-.aircraft-route-end:nth-of-type(3) { text-align: right; align-items: flex-end; }
-.aircraft-route-end strong { font-size: 13px; font-weight: 500; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-.aircraft-route-end small { font-family: var(--font-mono); font-size: 9px; letter-spacing: 1.6px; color: var(--accent); }
-.aircraft-route-arrow { color: var(--text-dim); }
-.aircraft-route-note { grid-column: 1 / -1; font-family: var(--font-mono); font-size: 8px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-dim); }
-.aircraft-time { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: baseline; }
-.aircraft-time > span:first-child { font-family: var(--font-mono); font-size: 9px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--text-dim); }
-.aircraft-time output { text-align: right; font-family: var(--font-mono); font-size: 10px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
-.aircraft-time input { grid-column: 1 / -1; width: 100%; height: 28px; margin: 0; accent-color: var(--accent); }
-.aircraft-time-ends { grid-column: 1 / -1; display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 8px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-dim); }
 
 /* mention de source demandée par EuRIS, au pied du panneau des bateaux */
 .vessel-attribution { margin: 0; font-family: var(--font-mono); font-size: 8px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-dim); }

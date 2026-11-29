@@ -9,7 +9,7 @@
  *   scene ──▶ viewer, acquisition          viewer ──▶ places, cameras, acquisition
  *   places, cameras ──▶ viewer             sites ──▶ viewer
  *   (demande de partage) ──▶ viewer ──▶ share          viewer ──▶ activity
- *   layers (imagerie aérienne, objets scannés) ──▶ viewer, object, chrome    aircraft ⇄ viewer
+ *   layers (imagerie aérienne, objets scannés) ──▶ viewer, object, chrome
  *   films ──▶ viewer, timeline             timeline ⇄ viewer
  */
 
@@ -26,7 +26,6 @@ import { readRecentSearches } from '../services/recentSearches.ts';
 import type { TelemetryBuffer } from '../services/telemetry.ts';
 import { acquisitionMachine } from './acquisition.machine.ts';
 import { activityMachine } from './activity.machine.ts';
-import { aircraftMachine, type AircraftEmitted } from './aircraft.machine.ts';
 import { vesselsMachine, type VesselsEmitted } from './vessels.machine.ts';
 import { cameraViewPose } from '../domain/cameraView.ts';
 import { camerasMachine, type CamerasEmitted } from './cameras.machine.ts';
@@ -49,7 +48,6 @@ import { streetSearchMachine, type StreetSearchEmitted } from './streetSearch.ma
 import { streetsMachine, type StreetsEmitted } from './streets.machine.ts';
 import { telemetryMachine } from './telemetry.machine.ts';
 import { timelineMachine, type TimelineEmitted } from './timeline.machine.ts';
-import { trajectoryMachine, type TrajectoryEmitted } from './trajectory.machine.ts';
 import { walkMachine, type WalkEmitted } from './walk.machine.ts';
 import { coordinatesMachine } from './coordinates.machine.ts';
 import { locationMachine, type LocationEmitted } from './location.machine.ts';
@@ -99,11 +97,9 @@ export type AppEvent =
   | RecentsEmitted
   | LayersEmitted<Scan> | LayersEmitted<SportSequence> | LayersEmitted<DroneFlight>
   | ObjectEmitted
-  | AircraftEmitted
   | VesselsEmitted
   | FilmsEmitted
   | TimelineEmitted
-  | TrajectoryEmitted
   | WalkEmitted
   | LocationEmitted
   | MotorwaysEmitted
@@ -194,11 +190,9 @@ export const appMachine = setup({
       recents: 'recents';
       layers: 'layers';
       object: 'object';
-      aircraft: 'aircraft';
       vessels: 'vessels';
       films: 'films';
       timeline: 'timeline';
-      trajectory: 'trajectory';
       walk: 'walk';
       coordinates: 'coordinates';
       location: 'location';
@@ -227,11 +221,9 @@ export const appMachine = setup({
     // les calques à sélection naissent tous du même état générique, sous un orchestrateur
     layers: createLayersMachine([aerialLayer, orthoLayer, cloudLayer, dronesLayer, videosLayer, sportsLayer, objectsLayer, backedLayer, artLayer, survivalLayer, funLayer]),
     object: objectMachine,
-    aircraft: aircraftMachine,
     vessels: vesselsMachine,
     films: filmsMachine,
     timeline: timelineMachine,
-    trajectory: trajectoryMachine,
     walk: walkMachine,
     coordinates: coordinatesMachine,
     location: locationMachine,
@@ -413,11 +405,9 @@ export const appMachine = setup({
           }),
         },
         { id: 'object', src: 'object' },
-        { id: 'aircraft', src: 'aircraft', input: ({ context }) => ({ visible: context.view.overlays.aircraft }) },
         { id: 'vessels', src: 'vessels', input: ({ context }) => ({ visible: context.view.overlays.vessels }) },
         { id: 'films', src: 'films' },
         { id: 'timeline', src: 'timeline' },
-        { id: 'trajectory', src: 'trajectory' },
         { id: 'walk', src: 'walk' },
         { id: 'coordinates', src: 'coordinates' },
         { id: 'location', src: 'location' },
@@ -564,10 +554,6 @@ export const appMachine = setup({
           {
             guard: ({ event }) => event.layer === 'cameras',
             actions: sendTo('cameras', ({ event }) => ({ type: 'cameras.picked', id: event.id })),
-          },
-          {
-            guard: ({ event }) => event.layer === 'aircraft',
-            actions: sendTo('aircraft', ({ event }) => ({ type: 'aircraft.picked', id: event.id })),
           },
           {
             guard: ({ event }) => event.layer === 'vessels',
@@ -1047,49 +1033,6 @@ export const appMachine = setup({
           })),
         },
 
-        /* ---- avions en direct : marqueurs, sélection, poste de pilotage ---- */
-        'aircraft.changed': {
-          actions: [
-            assign({
-              view: ({ context, event }) =>
-                ({ ...context.view, overlays: { ...context.view.overlays, aircraft: event.visible } }),
-            }),
-            sendTo('viewer', ({ event }) =>
-              ({ type: 'viewer.overlayChanged', layer: 'aircraft', features: event.features })),
-            'syncUrl',
-          ],
-        },
-        'aircraft.selectionChanged': {
-          actions: [
-            sendTo('viewer', ({ event }) =>
-              ({ type: 'viewer.overlayActivated', layer: 'aircraft', id: event.aircraft?.id ?? null })),
-            sendTo('chrome', ({ event }) => (event.aircraft
-              ? { type: 'chrome.revealed', panel: 'aircraft' }
-              : { type: 'chrome.dismissed', panel: 'aircraft' })),
-          ],
-        },
-        // la quatrième dimension : la trajectoire de l'appareil sélectionné, passée et estimée
-        'aircraft.tracked': { actions: sendTo('trajectory', ({ event }) => ({ type: 'trajectory.aircraftChanged', aircraft: event.aircraft, track: event.track })) },
-        'trajectory.changed': {
-          actions: sendTo('viewer', ({ event }) =>
-            ({ type: 'viewer.trajectoryChanged', past: event.past, future: event.future, cursor: event.cursor })),
-        },
-        'aircraft.followChanged': {
-          actions: sendTo('viewer', ({ event }) => ({ type: 'viewer.followChanged', target: event.target })),
-        },
-        // le visiteur a repris la main sur la carte : il n'est plus au poste de pilotage
-        'viewer.followEnded': { actions: sendTo('aircraft', { type: 'aircraft.cockpitLeft' }) },
-        'aircraft.flyRequested': {
-          actions: sendTo('viewer', ({ event }) => ({
-            type: 'viewer.flyoverRequested',
-            flyover: {
-              x: event.x, y: event.y, height: event.height, orbit: false,
-              // l'avion est en l'air : c'est lui, et non le sol sous lui, qui doit être au centre de la vue
-              ...(event.altitude === null ? {} : { aimAltitude: event.altitude }),
-            },
-          })),
-        },
-
         /* ---- partage : on capture d'abord la pose exacte, orbite comprise ---- */
         // les étiquettes posées sur la carte suivent la langue : chaque calque les réécrit
         'app.languageChanged': {
@@ -1147,7 +1090,6 @@ export const appMachine = setup({
         // chaque calque lâche sa sélection ; celui qui n'en a pas n'en fait rien
         'app.selectionDismissed': {
           actions: [
-            sendTo('aircraft', { type: 'aircraft.dismissed' }),
             sendTo('vessels', { type: 'vessels.dismissed' }),
             sendTo('cameras', { type: 'cameras.dismissed' }),
             sendTo('layers', { type: 'layers.dismissed', layer: AERIAL_LAYER }),

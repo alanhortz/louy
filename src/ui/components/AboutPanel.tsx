@@ -44,10 +44,6 @@ export function AboutPanel() {
         <li>{t('about.vessels')} <a href="https://www.eurisportal.eu" target="_blank" rel="noreferrer">EuRIS</a> {t('about.vesselsAfter')}</li>
         <li>{t('about.streets')} <a href="https://geoportail.wallonie.be" target="_blank" rel="noreferrer">{t('about.streetsSource')}</a>.</li>
         <li>{t('about.places')} <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>{t('about.placesAfter')}</li>
-        <li>
-          {t('about.aircraft')}{' '}
-          <a href="https://adsb.fi" target="_blank" rel="noreferrer">adsb.fi</a>{t('about.aircraftAfter')}
-        </li>
         <li>{t('about.cameras')}</li>
         {scans.map((scan) => (
           <li key={scan.id}>

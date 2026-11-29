@@ -90,13 +90,11 @@ describe('détection de la langue', () => {
 describe('traduction', () => {
   it('interpole les paramètres', () => {
     expect(t('brand.sponsored', { name: 'Sorcery Systems' })).toBe('Sponsorisé par Sorcery Systems');
-    expect(t('aircraft.phase.approach', { airfield: 'Charleroi' })).toBe('En approche de Charleroi');
-    expect(t('aircraft.phase.approach', { airfield: 'Charleroi', lng: 'en' })).toBe('Approaching Charleroi');
+    expect(t('marker.cameraLabel', { label: 'E411 km 70' })).toBe('Caméra E411 km 70');
+    expect(t('marker.cameraLabel', { label: 'E411 km 70', lng: 'en' })).toBe('Camera E411 km 70');
   });
 
   it('accorde les pluriels', () => {
-    expect(t('aircraft.found', { count: 1, total: 12 })).toBe('1 vol sur 12');
-    expect(t('aircraft.found', { count: 3, total: 12 })).toBe('3 vols sur 12');
     expect(t('marker.places', { count: 1 })).toBe('1 lieu');
     expect(t('marker.places', { count: 4, lng: 'nl' })).toBe('4 plaatsen');
     expect(t('object.photoCount', { count: 2, lng: 'en' })).toBe('2 photos');

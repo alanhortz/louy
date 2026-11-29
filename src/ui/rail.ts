@@ -7,7 +7,7 @@
  */
 
 import {
-  Cog6ToothIcon, GlobeEuropeAfricaIcon, InformationCircleIcon, LifebuoyIcon, PaperAirplaneIcon, PhotoIcon, PlayCircleIcon, Square3Stack3DIcon, SwatchIcon,
+  Cog6ToothIcon, GlobeEuropeAfricaIcon, InformationCircleIcon, LifebuoyIcon, PhotoIcon, PlayCircleIcon, Square3Stack3DIcon, SwatchIcon,
   VideoCameraIcon,
 } from '@heroicons/react/24/outline';
 import type { ComponentType, SVGProps } from 'react';
@@ -31,7 +31,6 @@ export const RAIL_ITEMS: readonly RailItem[] = [
   { panel: 'clouds', label: 'rail.clouds', Icon: PointCloudIcon },
   { panel: 'drones', label: 'rail.drones', Icon: DroneIcon },
   { panel: 'videos', label: 'rail.videos', Icon: PlayCircleIcon },
-  { panel: 'aircraft', label: 'rail.aircraft', Icon: PaperAirplaneIcon },
   { panel: 'vessels', label: 'rail.vessels', Icon: LifebuoyIcon },
   { panel: 'settings', label: 'rail.settings', Icon: Cog6ToothIcon },
   { panel: 'about', label: 'rail.about', Icon: InformationCircleIcon },

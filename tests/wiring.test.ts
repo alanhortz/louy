@@ -9,15 +9,12 @@ import { appMachine } from '../src/machines/app.machine.ts';
  */
 const ANNOUNCEMENTS = [
   // vue et scène
-  'viewer.viewSettled', 'viewer.activityChanged', 'viewer.overlayPicked', 'viewer.poseCaptured', 'viewer.followEnded', 'viewer.captured',
+  'viewer.viewSettled', 'viewer.activityChanged', 'viewer.overlayPicked', 'viewer.poseCaptured', 'viewer.captured',
   // calques
   'places.changed',
   'cameras.changed', 'cameras.selectionChanged', 'cameras.flyRequested', 'cameras.viewRequested', 'cameras.projectionChanged',
   'sites.chosen',
   'streets.changed', 'streetSearch.chosen', 'recents.chosen',
-  // avions en direct
-  'aircraft.changed', 'aircraft.selectionChanged', 'aircraft.followChanged', 'aircraft.flyRequested',
-  'aircraft.tracked', 'trajectory.changed',
   // trafic fluvial
   'vessels.changed', 'vessels.selectionChanged', 'vessels.flyRequested',
   // imagerie aérienne et objets scannés

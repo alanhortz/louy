@@ -27,7 +27,6 @@ export type ViewerEmitted =
   | { type: 'viewer.poseCaptured'; pose: Pose }
   | { type: 'viewer.activityChanged'; loading: boolean; points: number }
   | { type: 'viewer.overlayPicked'; layer: OverlayName; id: string; members: string[] }
-  | { type: 'viewer.followEnded' }
   | { type: 'viewer.groundPicked'; x: number; y: number }
   | { type: 'viewer.walkEntered' }
   | { type: 'viewer.walkFailed' }
@@ -107,8 +106,8 @@ export const viewerMachine = viewer.createMachine({
   context: ({ input }) => ({
     ...input,
     mount: null,
-    overlays: { streets: [], places: [], cameras: [], scans: [], objects: [], survival: [], fun: [], art: [], vessels: [], aircraft: [], films: [], location: [], motorways: [], orthophoto: [], clouds: [], sports: [], backed: [], drones: [], videos: [] },
-    active: { streets: null, places: null, cameras: null, scans: null, objects: null, survival: null, fun: null, art: null, vessels: null, aircraft: null, films: null, location: null, motorways: null, orthophoto: null, clouds: null, sports: null, backed: null, drones: null, videos: null },
+    overlays: { streets: [], places: [], cameras: [], scans: [], objects: [], survival: [], fun: [], art: [], vessels: [], films: [], location: [], motorways: [], orthophoto: [], clouds: [], sports: [], backed: [], drones: [], videos: [] },
+    active: { streets: null, places: null, cameras: null, scans: null, objects: null, survival: null, fun: null, art: null, vessels: null, films: null, location: null, motorways: null, orthophoto: null, clouds: null, sports: null, backed: null, drones: null, videos: null },
     periodPatch: null,
     scans: [],
     preload: [],
@@ -145,9 +144,6 @@ export const viewerMachine = viewer.createMachine({
       on: {
         ...handlers(['remember', 'command'] as const),
         'viewer.poseCaptureRequested': { actions: 'command' },
-        // suivre un mobile n'a de sens que moteur présent : rien à mémoriser pour plus tard
-        'viewer.followChanged': { actions: 'command' },
-        'engine.followEnded': { actions: sendParent((): ViewerEmitted => ({ type: 'viewer.followEnded' })) },
         'viewer.captureRequested': { actions: 'command' },
         // la balade au sol n'a de sens que moteur présent, elle non plus
         'viewer.pickArmed': { actions: 'command' },
@@ -168,7 +164,6 @@ export const viewerMachine = viewer.createMachine({
         },
         'engine.walkEntered': { actions: sendParent((): ViewerEmitted => ({ type: 'viewer.walkEntered' })) },
         'engine.walkFailed': { actions: sendParent((): ViewerEmitted => ({ type: 'viewer.walkFailed' })) },
-        'viewer.trajectoryChanged': { actions: 'command' },
         'engine.captured': {
           actions: sendParent(({ event }): ViewerEmitted =>
             ({ type: 'viewer.captured', blob: event.blob, blank: event.blank })),

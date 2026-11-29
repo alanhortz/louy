@@ -1,8 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { AIRCRAFT_EDGE_PATH, aircraftFeedUrl } from './src/domain/aircraft.ts';
 import { cameraSourceUrl } from './src/domain/cameraView.ts';
-import { routeUrl } from './src/domain/flightRoute.ts';
 import { vesselPageUrl } from './src/domain/vessels.ts';
 import { entropy } from './build/entropy/plugin.ts';
 import { publishedAssets } from './build/published-assets.ts';
@@ -33,15 +31,9 @@ export default defineConfig({
   },
   worker: { format: 'es' },
   server: {
-    // En développement il n'y a pas de Worker : ce relais tient lieu du sien pour les avions,
-    // le réseau adsb.lol n'autorisant pas les appels directs depuis un navigateur.
+    // En développement il n'y a pas de Worker : ces relais tiennent lieu du sien.
     proxy: {
-      [`/edge/v1${AIRCRAFT_EDGE_PATH}`]: {
-        target: new URL(aircraftFeedUrl()).origin,
-        changeOrigin: true,
-        rewrite: () => new URL(aircraftFeedUrl()).pathname,
-      },
-      // bateaux : même rôle, vers EuRIS, qui n'autorise pas non plus les appels d'un navigateur
+      // bateaux : vers EuRIS, qui n'autorise pas les appels directs depuis un navigateur
       '^/edge/v1/vessels/(0|100|200|300)\\.json$': {
         target: new URL(vesselPageUrl(0)).origin,
         changeOrigin: true,
@@ -57,12 +49,6 @@ export default defineConfig({
       '^/edge/v1/relief/': {
         target: process.env.LOUY_EDGE ?? 'https://louy.be',
         changeOrigin: true,
-      },
-      // liaison d'un vol : même rôle, vers la base adsbdb
-      '^/edge/v1/aircraft/route/[A-Z0-9]{3,8}\\.json$': {
-        target: new URL(routeUrl('X')).origin,
-        changeOrigin: true,
-        rewrite: (path) => new URL(routeUrl(path.split('/').pop()!.replace('.json', ''))).pathname,
       },
     },
   },

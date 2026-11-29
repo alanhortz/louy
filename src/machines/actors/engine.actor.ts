@@ -15,10 +15,7 @@ import type { PeriodPatch } from '../../domain/period.ts';
 import { directTileUrl, edgeTileUrl } from '../../domain/tiles.ts';
 import type { Pose } from '../../domain/view.ts';
 import type { OverlayFeature } from '../../engine/OverlayLayer.ts';
-import type { AircraftModel } from '../../engine/AircraftLayer.ts';
 import type { VesselModel } from '../../engine/VesselLayer.ts';
-import type { TrajectoryPoint } from '../../engine/TrajectoryLayer.ts';
-import { aircraftMarkerStyle } from '../../engine/overlays/aircraftMarkers.ts';
 import { vesselMarkerStyle } from '../../engine/overlays/vesselMarkers.ts';
 import { cameraMarkerStyle } from '../../engine/overlays/cameraMarkers.ts';
 import { placeLabelStyle } from '../../engine/overlays/placeLabels.ts';
@@ -31,9 +28,9 @@ import type { ClipKey, ScanClip } from '../../domain/clips.ts';
 import type { DroneFlight } from '../../domain/droneFlights.ts';
 import type { SatelliteImage } from '../../domain/satellite.ts';
 import type { CameraProjection } from '../../engine/CameraViewLayer.ts';
-import { SceneEngine, type Altimeter, type Flyover, type FollowTarget } from '../../engine/SceneEngine.ts';
+import { SceneEngine, type Altimeter, type Flyover } from '../../engine/SceneEngine.ts';
 
-export type OverlayName = 'streets' | 'places' | 'cameras' | 'scans' | 'objects' | 'survival' | 'fun' | 'art' | 'vessels' | 'aircraft' | 'films' | 'location' | 'motorways' | 'orthophoto' | 'clouds' | 'sports' | 'backed' | 'drones' | 'videos';
+export type OverlayName = 'streets' | 'places' | 'cameras' | 'scans' | 'objects' | 'survival' | 'fun' | 'art' | 'vessels' | 'films' | 'location' | 'motorways' | 'orthophoto' | 'clouds' | 'sports' | 'backed' | 'drones' | 'videos';
 
 export interface ViewerMount {
   canvas: HTMLCanvasElement;
@@ -60,7 +57,6 @@ export type EngineCommand =
   /** Séquences filmées à montrer en plus de celles des lieux dessinés (calque « Sports »). */
   | { type: 'viewer.clipsChanged'; clips: ScanClip[] }
   | { type: 'viewer.orbitStopped' }
-  | { type: 'viewer.followChanged'; target: FollowTarget | null }
   | { type: 'viewer.poseCaptureRequested' }
   | { type: 'viewer.captureRequested' }
   /** Balade au sol : armer la désignation d'un point, se poser dans un lieu filmé, revenir à la carte. */
@@ -77,9 +73,7 @@ export type EngineCommand =
   | { type: 'viewer.tourStopped' }
   | { type: 'viewer.tourRestarted' }
   /** Passer la visite en réalité virtuelle : à demander dans le geste même du visiteur. */
-  | { type: 'viewer.vrRequested' }
-  /** Trajectoire du vol sélectionné : chemin parcouru, estimation, instant désigné. */
-  | { type: 'viewer.trajectoryChanged'; past: TrajectoryPoint[]; future: TrajectoryPoint[]; cursor: TrajectoryPoint | null };
+  | { type: 'viewer.vrRequested' };
 
 /** Ce que le moteur rapporte. */
 export type EngineReport =
@@ -94,7 +88,6 @@ export type EngineReport =
   | { type: 'engine.activityChanged'; loading: boolean; points: number }
   | { type: 'engine.orbitEnded' }
   | { type: 'engine.scanProgressed'; id: string; phase: ScanProgress['phase']; fraction: number }
-  | { type: 'engine.followEnded' }
   | { type: 'engine.groundPicked'; x: number; y: number }
   | { type: 'engine.walkEntered' }
   | { type: 'engine.walkFailed' }
@@ -123,7 +116,7 @@ export interface EngineInput {
   droneSight: boolean;
 }
 
-const OVERLAYS: readonly OverlayName[] = ['streets', 'places', 'cameras', 'scans', 'objects', 'survival', 'fun', 'art', 'vessels', 'aircraft', 'films', 'location', 'motorways', 'orthophoto', 'clouds', 'sports', 'backed', 'drones', 'videos'];
+const OVERLAYS: readonly OverlayName[] = ['streets', 'places', 'cameras', 'scans', 'objects', 'survival', 'fun', 'art', 'vessels', 'films', 'location', 'motorways', 'orthophoto', 'clouds', 'sports', 'backed', 'drones', 'videos'];
 
 export const engineActor = fromCallback<EngineCommand, EngineInput, EngineReport>(
   ({ input, sendBack, receive }) => {
@@ -143,7 +136,6 @@ export const engineActor = fromCallback<EngineCommand, EngineInput, EngineReport
           onActivity: (activity) => sendBack({ type: 'engine.activityChanged', ...activity }),
           onOrbitEnded: () => sendBack({ type: 'engine.orbitEnded' }),
           onScanProgress: (progress) => sendBack({ type: 'engine.scanProgressed', ...progress }),
-          onFollowEnded: () => sendBack({ type: 'engine.followEnded' }),
           onGroundPicked: (x, y) => sendBack({ type: 'engine.groundPicked', x, y }),
           onWalkEntered: () => sendBack({ type: 'engine.walkEntered' }),
           onWalkFailed: () => sendBack({ type: 'engine.walkFailed' }),
@@ -180,7 +172,6 @@ export const engineActor = fromCallback<EngineCommand, EngineInput, EngineReport
     engine.addOverlay('clouds', cloudMarkerStyle);
     engine.addOverlay('sports', sportsMarkerStyle);
     engine.addOverlay('vessels', vesselMarkerStyle);
-    engine.addOverlay('aircraft', aircraftMarkerStyle);
     engine.addOverlay('films', filmMarkerStyle);
     // en dernier : le repère du visiteur passe par-dessus tout le reste
     engine.addOverlay('location', locationMarkerStyle);
@@ -188,8 +179,6 @@ export const engineActor = fromCallback<EngineCommand, EngineInput, EngineReport
       engine.setOverlayFeatures(layer, input.overlays[layer]);
       engine.setOverlayActive(layer, input.active[layer]);
     }
-    engine.setAircraftModels(input.overlays.aircraft as unknown as AircraftModel[]);
-    engine.setAircraftActive(input.active.aircraft);
     engine.setVesselModels(input.overlays.vessels as unknown as VesselModel[]);
     engine.setVesselActive(input.active.vessels);
     engine.setPeriodPatch(input.periodPatch);
@@ -210,11 +199,9 @@ export const engineActor = fromCallback<EngineCommand, EngineInput, EngineReport
         case 'viewer.periodChanged': return engine.setPeriodPatch(command.patch);
         case 'viewer.overlayChanged':
           // les avions sont aussi dessinés en volume : leurs marqueurs n'en gardent que l'étiquette
-          if (command.layer === 'aircraft') engine.setAircraftModels(command.features as unknown as AircraftModel[]);
           if (command.layer === 'vessels') engine.setVesselModels(command.features as unknown as VesselModel[]);
           return engine.setOverlayFeatures(command.layer, command.features);
         case 'viewer.overlayActivated':
-          if (command.layer === 'aircraft') engine.setAircraftActive(command.id);
           if (command.layer === 'vessels') engine.setVesselActive(command.id);
           return engine.setOverlayActive(command.layer, command.id);
         case 'viewer.scansChanged': return engine.setScans(command.scans);
@@ -225,7 +212,6 @@ export const engineActor = fromCallback<EngineCommand, EngineInput, EngineReport
         case 'viewer.satelliteChanged': return engine.setSatellite(command.images);
         case 'viewer.clipsChanged': return engine.setExtraClips(command.clips);
         case 'viewer.orbitStopped': return engine.stopOrbit();
-        case 'viewer.followChanged': return engine.follow(command.target);
         case 'viewer.pickArmed': return engine.armPick(command.armed);
         case 'viewer.walkRequested': return engine.startWalk(command.scanId, command.x, command.y, command.azimuth);
         case 'viewer.walkStopped': return engine.stopWalk();
@@ -238,7 +224,6 @@ export const engineActor = fromCallback<EngineCommand, EngineInput, EngineReport
         case 'viewer.vrRequested': return void engine.enterVr();
         case 'viewer.poseCaptureRequested':
           return sendBack({ type: 'engine.poseCaptured', pose: engine.getPose() });
-        case 'viewer.trajectoryChanged': return engine.setTrajectory(command.past, command.future, command.cursor);
         case 'viewer.captureRequested':
           return void engine.capture().then((capture) => sendBack({ type: 'engine.captured', ...capture }));
       }

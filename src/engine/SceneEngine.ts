@@ -14,7 +14,6 @@ import { Color, Group, MathUtils, PerspectiveCamera, Scene as ThreeScene, Vector
 import { castGround, nearestStand, sightBlocked, type WalkGround } from '../domain/walk.ts';
 import { WalkControls } from './WalkControls.ts';
 
-import { cockpitPose } from '../domain/aircraft.ts';
 import type { QualityProfile } from '../domain/quality.ts';
 import type { Scan } from '../domain/scans.ts';
 import type { SceneSource } from '../domain/scene.ts';
@@ -29,9 +28,7 @@ import { TileLoader } from './core/TileLoader.js';
 import { TileTree } from './core/TileTree.js';
 import mntLut from './lut/mnt.json';
 import mnsLut from './lut/mns.json';
-import { AircraftLayer, type AircraftModel } from './AircraftLayer.ts';
 import { VesselLayer, type VesselModel } from './VesselLayer.ts';
-import { TrajectoryLayer, type TrajectoryPoint } from './TrajectoryLayer.ts';
 import { OverlayLayer, type OverlayFeature, type OverlayStyle } from './OverlayLayer.ts';
 import type { ScanProgress, SplatLayer } from './SplatLayer.ts';
 import { inPeriod, samePatch, type PeriodPatch } from '../domain/period.ts';
@@ -114,8 +111,6 @@ export interface EngineListeners {
   onScanProgress(progress: ScanProgress): void;
   /** `members` : toutes les entités que le marqueur touché rassemble, celle-ci comprise. */
   onOverlayPicked(layer: string, id: string, members: string[]): void;
-  /** Le visiteur a repris la main : la caméra ne suit plus rien. */
-  onFollowEnded(): void;
   /** Le visiteur a désigné un point de la carte (Lambert 2008) où se poser. */
   onGroundPicked(x: number, y: number): void;
   /** La balade demandée commence — ou n'a pas pu commencer : le lieu n'a pas de sol. */
@@ -172,28 +167,6 @@ export interface Flyover {
   azimuth?: number;
   /** Nombre de tours de l'orbite, négatif pour l'autre sens ; à défaut, elle dure jusqu'au premier geste. */
   turns?: number;
-  /**
-   * Altitude, en mètres au-dessus de la mer, de ce que la vue doit centrer quand ce n'est pas le sol
-   * (un avion en vol) : la caméra vise alors le sol plus loin, de sorte que son regard passe par ce point.
-   */
-  aimAltitude?: number;
-}
-
-/**
- * Mobile à suivre depuis son poste de pilotage : sa dernière position connue,
- * sa vitesse (m/s, repère Lambert) et sa route, valables depuis l'instant `at`.
- */
-export interface FollowTarget {
-  x: number;
-  y: number;
-  altitude: number | null;
-  vx: number;
-  vy: number;
-  vz: number;
-  track: number;
-  at: number;
-  /** Durée, en secondes, au-delà de laquelle la position n'est plus extrapolée. */
-  horizon: number;
 }
 
 interface TileLike { level: number; i: number; j: number }
@@ -234,11 +207,6 @@ export class SceneEngine {
   #droneSight = true;
   #splats: SplatLayer | null = null;
   #disposed = false;
-  #follow: FollowTarget | null = null;
-  /** Trajectoire du vol sélectionné ; créée à la première trace. */
-  #trajectory: TrajectoryLayer | null = null;
-  /** Maquettes des avions ; créé au premier appareil à dessiner. */
-  #aircraft: AircraftLayer | null = null;
   #vessels: VesselLayer | null = null;
   /** Séquences filmées des lieux dessinés ; créé à la première séquence. */
   #clips: VideoCardLayer | null = null;
@@ -302,7 +270,7 @@ export class SceneEngine {
     this.#controls.minDistance = POSE_LIMITS.distance.min;
     this.#controls.maxDistance = POSE_LIMITS.distance.max;
     this.#controls.groundProbe = (x: number, z: number) => this.#groundAt(x, z);
-    this.#controls.onUserInput = () => { this.#endOrbit(); this.#endFollow(); };
+    this.#controls.onUserInput = () => { this.#endOrbit(); };
     this.#controls.onAutoRotateEnd = () => this.#listeners.onOrbitEnded();
 
     this.#edl = new EyeDomeLighting(this.#renderer);
@@ -407,19 +375,10 @@ export class SceneEngine {
   }
 
   /** Amène la caméra à `height` mètres au-dessus d'un lieu, en orbite si demandé. */
-  flyOver({ x, y, height, orbit, azimuth, turns, aimAltitude }: Flyover): void {
+  flyOver({ x, y, height, orbit, azimuth, turns }: Flyover): void {
     const heading = azimuth ?? this.getPose().azimuth;
-    let aimX = x, aimY = y;
-    if (aimAltitude !== undefined) {
-      // Le regard descend vers le sol sous l'inclinaison du survol : un point en l'air est
-      // sur sa route si le sol visé est plus loin, de sa hauteur fois la tangente de cette inclinaison.
-      const ground = this.#groundAt(x - T.ORIGIN.x, -(y - T.ORIGIN.y)) ?? this.#controls.target.y;
-      const reach = Math.max(0, aimAltitude - ground) * Math.tan(FLYOVER_TILT * DEG);
-      aimX += reach * Math.sin(heading * DEG);
-      aimY += reach * Math.cos(heading * DEG);
-    }
     this.setPose({
-      x: aimX, y: aimY,
+      x, y,
       distance: height / Math.cos(FLYOVER_TILT * DEG),
       azimuth: heading,
       tilt: FLYOVER_TILT,
@@ -432,23 +391,6 @@ export class SceneEngine {
 
   stopOrbit(): void {
     this.#endOrbit();
-  }
-
-  /**
-   * Installe la caméra au poste de pilotage d'un mobile et l'y maintient ; `null`
-   * la libère. Chaque nouvelle position connue du mobile se donne par un nouvel appel.
-   */
-  follow(target: FollowTarget | null): void {
-    this.#follow = target;
-    if (target) this.#controls.autoRotate = 0;
-    this.#wake();
-  }
-
-  /** Trajectoire d'un vol : chemin parcouru, estimation devant l'appareil, instant désigné. Listes vides pour la retirer. */
-  setTrajectory(past: readonly TrajectoryPoint[], future: readonly TrajectoryPoint[], cursor: TrajectoryPoint | null): void {
-    if (past.length + future.length > 0) this.#trajectory ??= new TrajectoryLayer(this.#overlayRoot);
-    this.#trajectory?.set(past, future, cursor, this.#controls.target.y);
-    this.#wake();
   }
 
   /**
@@ -504,7 +446,6 @@ export class SceneEngine {
     this.#drones?.hide(flight.id ?? null);
     this.#leaveWalk();
     this.#endOrbit();
-    this.#endFollow();
     this.#tour?.hands.abort();
     const hands = new AbortController();
     const tour = { ...flight, t: 0, playing: true, back: this.#tour?.back ?? this.getPose(), told: -1, yaw: 0, pitch: 0, changed: true, hands };
@@ -713,7 +654,6 @@ export class SceneEngine {
     const start = ground && ((ray && castGround(ground, ray.origin, ray.direction, 20000)) ?? nearestStand(ground, worldX, worldZ));
     if (!ground || !start) return this.#listeners.onWalkFailed();
     this.#endOrbit();
-    this.#endFollow();
     this.#controls.enabled = false;
     this.#camera.fov = WALK_FOV;
     // sans cap imposé, on arrive en regardant dans le sens de la carte
@@ -731,18 +671,6 @@ export class SceneEngine {
     this.#controls.distance = WALK_MAP_DISTANCE;
     this.#controls.polar = FLYOVER_TILT * DEG;
     return moved;
-  }
-
-  /** Avions à dessiner en volume, à leur altitude et dans leur assiette. */
-  setAircraftModels(models: readonly AircraftModel[]): void {
-    if (models.length > 0) this.#aircraft ??= new AircraftLayer(this.#renderer);
-    this.#aircraft?.setModels(models);
-    this.#wake();
-  }
-
-  setAircraftActive(id: string | null): void {
-    this.#aircraft?.setActive(id);
-    this.#wake();
   }
 
   /** Bateaux à dessiner en volume, sur l'eau et sur leur route. */
@@ -933,9 +861,7 @@ export class SceneEngine {
     this.#cameraView?.dispose();
     this.#satellite?.dispose();
     this.#drones?.dispose();
-    this.#aircraft?.dispose();
     this.#vessels?.dispose();
-    this.#trajectory?.dispose();
     cancelAnimationFrame(this.#raf);
     this.#teardown.abort();
     this.#resizeObserver.disconnect();
@@ -986,29 +912,6 @@ export class SceneEngine {
   /** Force quelques images : quelque chose a changé hors de la navigation. */
   #wake(): void {
     this.#idleFrames = 0;
-  }
-
-  #endFollow(): void {
-    if (!this.#follow) return;
-    this.#follow = null;
-    this.#listeners.onFollowEnded();
-  }
-
-  /** Replace la caméra sur le mobile suivi, à sa position de l'instant. */
-  #trackFollow(): void {
-    const target = this.#follow;
-    if (!target) return;
-    const dt = Math.min(target.horizon, Math.max(0, (Date.now() - target.at) / 1000));
-    const position = {
-      x: target.x + target.vx * dt,
-      y: target.y + target.vy * dt,
-      altitude: target.altitude === null ? null : target.altitude + target.vz * dt,
-    };
-    const pose = cockpitPose(position, target.track, this.#controls.target.y);
-    this.#controls.goTo(pose.x - T.ORIGIN.x, -(pose.y - T.ORIGIN.y), pose.distance, {
-      azimuth: -pose.azimuth * DEG,
-      polar: pose.tilt * DEG,
-    });
   }
 
   #endOrbit(): void {
@@ -1118,7 +1021,6 @@ export class SceneEngine {
     const dt = Math.min(0.1, (now - this.#last) / 1000);
     this.#last = now;
 
-    this.#trackFollow();
     if (this.#walkRequest) this.#enterWalk();
     const moved = this.#tour ? this.#stepTour(dt) : this.#walk ? this.#stepWalk(this.#walk, dt) : this.#controls.update(dt);
     if (moved) {
@@ -1138,11 +1040,11 @@ export class SceneEngine {
 
     // Rendu à la demande : une vue immobile dont toutes les tuiles sont arrivées
     // ne coûte plus rien — ni GPU, ni batterie.
-    // des maquettes d'avions à l'écran avancent et s'inclinent à chaque image
-    const busy = moved || this.#loader.pending > 0 || (this.#aircraft?.count ?? 0) > 0 || (this.#clips?.playing ?? false) || (this.#drones?.count ?? 0) > 0;
+    // des maquettes de drones à l'écran avancent à chaque image
+    const busy = moved || this.#loader.pending > 0 || (this.#clips?.playing ?? false) || (this.#drones?.count ?? 0) > 0;
     this.#idleFrames = busy ? 0 : this.#idleFrames + 1;
     if (this.#idleFrames <= IDLE_FRAMES) this.#render();
-    // la vue est immobile mais des entités bougent (avions) : seules leurs étiquettes sont replacées
+    // la vue est immobile mais des entités bougent : seules leurs étiquettes sont replacées
     else if (this.#hasMovingOverlay()) this.#updateOverlays();
 
     if (this.#unsettled && !moved && this.#controls.autoRotate === 0
@@ -1221,13 +1123,8 @@ export class SceneEngine {
       ? (x, y, z) => sightBlocked(sight, this.#camera.position, { x, y, z }) : undefined);
     this.#cameraView?.render(this.#camera);
     this.#drones?.render(this.#camera, this.#size.width, this.#size.height, performance.now() / 1000, (worldX, worldZ) => this.#groundAt(worldX, worldZ));
-    // les bateaux d'abord : un avion qui les survole se dessine par-dessus
     this.#vessels?.render(this.#camera, this.#size.height,
       (worldX, worldZ) => this.#groundAt(worldX, worldZ) ?? this.#controls.target.y);
-    this.#aircraft?.render(this.#camera, this.#size.height, Date.now(),
-      (worldX, worldZ) => this.#groundAt(worldX, worldZ) ?? this.#controls.target.y);
-    // la trajectoire ensuite : elle se raccorde à l'appareil tel qu'il vient d'être dessiné
-    this.#trajectory?.render(this.#camera, this.#size.width, this.#size.height, this.#aircraft?.anchor ?? null);
 
     this.#updateOverlays();
     // Le champ resserré de la vue satellite ne vaut que pour le dessin : les commandes de la carte mesurent

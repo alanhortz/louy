@@ -15,12 +15,6 @@
  * — que ce Worker traduit en requête ArcGIS, puis rend avec une durée de vie
  * longue. Une campagne LiDAR datée ne change plus : sa tuile est immuable.
  *
- * Il relaie aussi `/edge/v1/aircraft.json`, les avions en vol : la réponse du
- * réseau adsb.fi est gardée quelques secondes, de sorte que le nombre de
- * requêtes vers ce réseau bénévole ne dépende pas du nombre de visiteurs.
- * De même `/edge/v1/aircraft/route/<indicatif>.json`, la liaison que dessert
- * un indicatif, demandée à la base ouverte adsbdb et gardée un jour.
- *
  * Et `/edge/v1/vessels/<décalage>.json`, les bateaux des voies navigables,
  * demandés page par page à EuRIS et gardés une demi-minute.
  *
@@ -54,11 +48,9 @@
 import { FLIGHT_CELL, flightDatesUrl } from '../src/domain/acquisition.ts';
 import { altitudeRequest, compactAltitudes, parseAltitudePath } from '../src/domain/altitudes.ts';
 import { assembleExactTile, encodeExactValues, encodeExactValuesByPosition, EXACT_STAGE_COUNT, EXACT_STAGES, exactStageRequest, parseExactPath, stageCoverage, type ExactTile } from '../src/domain/exactRelief.ts';
-import { AIRCRAFT_CACHE_SECONDS, AIRCRAFT_EDGE_PATH, AIRCRAFT_FEEDS, AIRCRAFT_SOURCE_HEADER } from '../src/domain/aircraft.ts';
 import { CAMERA_EDGE_ROUTE, CAMERA_IMAGE_CACHE_SECONDS, cameraSourceUrl } from '../src/domain/cameraView.ts';
 import { LATEST_VINTAGE, VINTAGES } from '../src/domain/catalog.ts';
 import { VESSEL_CACHE_SECONDS, VESSEL_ROUTE, vesselPageUrl } from '../src/domain/vessels.ts';
-import { ROUTE_CACHE_SECONDS, ROUTE_ROUTE, routeUrl } from '../src/domain/flightRoute.ts';
 import {
   STREET_CELL, STREET_CELL_CACHE, STREET_EDGE_ROUTE, STREET_SEARCH_CACHE_SECONDS,
   buildStreetCell, streetCellUrl, streetSearchQuery, streetSearchUrl,
@@ -82,8 +74,6 @@ interface Upstream {
   url: string;
   /** Demande à envoyer en POST (formulaire) plutôt qu'en GET : celles du SPW dépassent la longueur d'une adresse. */
   form?: string;
-  /** Sources équivalentes, essayées dans l'ordre quand elles existent ; celle qui répond est nommée dans la réponse. */
-  alternatives?: readonly { name: string; url: string }[];
   /** Type attendu : ArcGIS signale ses erreurs en JSON avec un statut 200. */
   contentType: string;
   cacheControl: string;
@@ -125,28 +115,6 @@ function flightsUpstream(path: string): Upstream | null {
     && cy * FLIGHT_CELL >= WALLONIA_EXTENT.ymin - FLIGHT_CELL && cy * FLIGHT_CELL <= WALLONIA_EXTENT.ymax;
   if (!inside) return null;
   return { url: flightDatesUrl({ cx, cy }), contentType: 'application/json', cacheControl: IMMUTABLE };
-}
-
-/** Avions en vol : une seule adresse, sans paramètre — rien à valider, rien à détourner. */
-function aircraftUpstream(path: string): Upstream | null {
-  if (path !== AIRCRAFT_EDGE_PATH) return null;
-  return {
-    url: AIRCRAFT_FEEDS[0]!.url,
-    alternatives: AIRCRAFT_FEEDS,
-    contentType: 'application/json',
-    cacheControl: `public, max-age=${AIRCRAFT_CACHE_SECONDS}, s-maxage=${AIRCRAFT_CACHE_SECONDS}`,
-  };
-}
-
-/** Liaison d'un vol : seul un indicatif — lettres capitales et chiffres — entre dans l'adresse demandée. */
-function routeUpstream(path: string): Upstream | null {
-  const match = ROUTE_ROUTE.exec(path);
-  if (!match) return null;
-  return {
-    url: routeUrl(match[1]!),
-    contentType: 'application/json',
-    cacheControl: `public, max-age=${ROUTE_CACHE_SECONDS}, s-maxage=${ROUTE_CACHE_SECONDS}`,
-  };
 }
 
 /** Bateaux des voies navigables : une page de la réponse d'EuRIS, désignée par son décalage — quatre valeurs possibles. */
@@ -417,16 +385,6 @@ async function reliefRelay(route: string, url: URL, cache: Cache, env: Env, cont
  * ce que la source a répondu : sans journal sous la main, c'est la seule façon de savoir pourquoi elle refuse.
  */
 async function fetchUpstream(upstream: Upstream, refusals: string[] = []): Promise<Response | null> {
-  if (upstream.alternatives) {
-    for (const { name, url } of upstream.alternatives) {
-      const { alternatives: _others, ...single } = upstream;
-      const tried: string[] = [];
-      const response = await fetchUpstream({ ...single, url }, tried).catch((error: unknown) => { tried.push(String(error)); return null; });
-      if (response) { response.headers.set(AIRCRAFT_SOURCE_HEADER, name); return response; }
-      refusals.push(`${name} : ${tried.join(' ') || 'réponse illisible'}`);
-    }
-    return null;
-  }
   const answer = await fetch(upstream.url, upstream.form
     ? { method: 'POST', body: upstream.form, headers: { Accept: upstream.contentType, 'Content-Type': 'application/x-www-form-urlencoded' } }
     : { headers: { Accept: upstream.contentType } });
@@ -478,7 +436,7 @@ async function relay(request: Request, env: Env, context: ExecutionContext): Pro
   const cache = (caches as unknown as { default: Cache }).default;
   const exact = await reliefRelay(route, url, cache, env, context);
   if (exact) return exact;
-  const upstream = tileUpstream(route) ?? flightsUpstream(route) ?? aircraftUpstream(route) ?? routeUpstream(route)
+  const upstream = tileUpstream(route) ?? flightsUpstream(route)
     ?? streetCellUpstream(route) ?? streetSearchUpstream(route) ?? vesselsUpstream(route) ?? cameraUpstream(route) ?? altitudeUpstream(route);
   if (!upstream) return refusal(404, 'Ressource inconnue');
 
