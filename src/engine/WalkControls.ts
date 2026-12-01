@@ -15,17 +15,29 @@
  *
  * Les touches sont lues par leur position sur le clavier : Z, Q, S, D sur un
  * clavier belge sont W, A, S, D sur un clavier américain.
+ *
+ * Dans un lieu filmé à pied, la balade suit le trajet de la caméra (`WalkRoute`) : avancer et reculer font
+ * progresser le long du trajet, à sa hauteur, toucher le sol mène au point du trajet le plus proche, et il n'y
+ * a pas de pas de côté. Le regard, lui, reste libre.
  */
 
 import {
-  BufferGeometry, DoubleSide, Euler, Float32BufferAttribute, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, RingGeometry, Scene as ThreeScene, Vector3,
+  BufferGeometry, DoubleSide, Euler, Float32BufferAttribute, Group, Line, LineBasicMaterial, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, RingGeometry, Scene as ThreeScene, Vector3,
   type PerspectiveCamera, type WebGLRenderer,
 } from 'three';
-import { EYE_HEIGHT, canStep, castGround, groundAt, type WalkGround } from '../domain/walk.ts';
+import { EYE_HEIGHT, canStep, castGround, groundAt, nearestOnRoute, routeAt, type WalkGround, type WalkRoute } from '../domain/walk.ts';
 
 const WALK_SPEED = 5;
 const RUN_SPEED = 14;
 const TURN_SPEED = 1.3;
+/** Sur le trajet d'une visite à pied, le pas d'un visiteur dans un lieu clos, et pressé. */
+const ROUTE_SPEED = 2.2;
+const ROUTE_RUN_SPEED = 6;
+/** Hauteur de la caméra filmée au-dessus du sol, quand le sol sous elle n'est pas connu. */
+const ROUTE_HAND_HEIGHT = 1.6;
+/** Le trajet, tracé au sol : juste assez pour qu'on voie où il mène. */
+const ROUTE_COLOUR = 0x00d4ff;
+const ROUTE_LIFT = 0.12;
 const LOOK_SENSITIVITY = 0.0035;
 const MAX_PITCH = 80 * MathUtils.DEG2RAD;
 /** Un pointeur qui a bougé de moins que cela, relâché vite, a touché et non glissé. */
@@ -76,6 +88,11 @@ export class WalkControls {
   #changed = true;
   /** Point du sol que survole la souris ; `null` au doigt, hors du lieu, ou quand on tourne la tête. */
   #hover: { x: number; z: number } | null = null;
+  /** Le trajet d'une visite à pied, et où l'on en est, en mètres depuis son début ; `null` : balade libre. */
+  readonly #route: WalkRoute | null;
+  #s = 0;
+  /** Point du trajet désigné d'un toucher, vers lequel on glisse. */
+  #goalS: number | null = null;
   readonly #pointerScene = new ThreeScene();
   readonly #pointer = new Group();
   readonly #stem = new Mesh(
@@ -83,13 +100,24 @@ export class WalkControls {
     new MeshBasicMaterial({ color: POINTER_COLOUR, transparent: true, opacity: 0.75, side: DoubleSide, depthTest: false }),
   );
 
-  constructor(camera: PerspectiveCamera, dom: HTMLElement, ground: WalkGround, start: { x: number; z: number }, yaw: number) {
+  /** `route` : le trajet d'une visite à pied, et le point de départ sur lui, en mètres. */
+  constructor(
+    camera: PerspectiveCamera, dom: HTMLElement, ground: WalkGround, start: { x: number; z: number }, yaw: number,
+    route: { route: WalkRoute; s: number } | null = null,
+  ) {
     this.#camera = camera;
     this.#dom = dom;
     this.#ground = ground;
     this.#yaw = yaw;
+    this.#route = route?.route ?? null;
     this.#position.set(start.x, 0, start.z);
     this.#eye = (groundAt(ground, start.x, start.z) ?? 0) + EYE_HEIGHT;
+    if (route) {
+      this.#s = route.s;
+      const at = routeAt(route.route, route.s);
+      this.#position.set(at.x, 0, at.z);
+      this.#eye = at.y;
+    }
     // La visite commence dix mètres avant le point visé, sur la ligne de visée : de plus loin, la caméra
     // y est amenée d'un coup ; déjà plus près, elle part d'où elle est. Puis elle descend à hauteur d'yeux.
     const aim = new Vector3(start.x, this.#eye - EYE_HEIGHT, start.z);
@@ -99,6 +127,21 @@ export class WalkControls {
     this.#from.quaternion.copy(camera.quaternion);
     this.#bind();
     this.#buildPointer();
+    if (this.#route) this.#buildRouteLine(this.#route);
+  }
+
+  /** Le trajet, une ligne posée au sol sous la caméra filmée. */
+  #buildRouteLine(route: WalkRoute): void {
+    const count = route.lengths.length;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const x = route.points[i * 3]!, z = route.points[i * 3 + 2]!;
+      const floor = groundAt(this.#ground, x, z) ?? route.points[i * 3 + 1]! - ROUTE_HAND_HEIGHT;
+      positions.set([x, floor + ROUTE_LIFT, z], i * 3);
+    }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+    this.#pointerScene.add(new Line(geometry, new LineBasicMaterial({ color: ROUTE_COLOUR, transparent: true, opacity: 0.55, depthTest: false })));
   }
 
   /** Un anneau et son centre, à plat sur le sol. */
@@ -149,7 +192,11 @@ export class WalkControls {
       -((clientY - rect.top) / rect.height) * 2 + 1,
       0.5,
     ).unproject(this.#camera).sub(this.#camera.position).normalize();
-    return castGround(this.#ground, this.#camera.position, direction, TAP_REACH);
+    const hit = castGround(this.#ground, this.#camera.position, direction, TAP_REACH);
+    if (!hit || !this.#route) return hit;
+    // sur un trajet, on ne va qu'où la caméra est passée : le point du trajet le plus proche
+    const at = routeAt(this.#route, nearestOnRoute(this.#route, hit.x, hit.z));
+    return { x: at.x, z: at.z };
   }
 
   /** Vrai en réalité virtuelle : la tête du visiteur oriente la vue, la marche ne touche plus à la caméra. */
@@ -161,8 +208,9 @@ export class WalkControls {
    */
   stride(forward: number, side: number, heading: number, dt: number): void {
     const sin = Math.sin(heading), cos = Math.cos(heading);
-    const step = WALK_SPEED * dt;
     this.#goal = null;
+    if (this.#route) { this.#goalS = null; this.#stepRoute(forward * ROUTE_SPEED * dt, dt); return; }
+    const step = WALK_SPEED * dt;
     this.#move((-sin * forward + cos * side) * step, (-cos * forward - sin * side) * step);
   }
 
@@ -177,11 +225,16 @@ export class WalkControls {
   /** Avancement de l'entrée, de 0 (dix mètres avant le point visé) à 1 (à hauteur d'yeux). */
   get arrival(): number { return this.#arrival; }
   /** Altitude du sol sous le promeneur. */
-  get groundY(): number { return this.#eye - EYE_HEIGHT; }
+  get groundY(): number {
+    if (!this.#route) return this.#eye - EYE_HEIGHT;
+    return groundAt(this.#ground, this.#position.x, this.#position.z) ?? this.#eye - ROUTE_HAND_HEIGHT;
+  }
+  /** Sur un trajet, la part parcourue, de 0 à 1 ; `null` en balade libre. */
+  get routeProgress(): number | null { return this.#route ? this.#s / Math.max(this.#route.total, 1e-6) : null; }
 
   dispose(): void {
     this.#listeners.abort();
-    this.#pointer.traverse((node) => {
+    this.#pointerScene.traverse((node) => {
       const mesh = node as Mesh;
       mesh.geometry?.dispose();
       (mesh.material as MeshBasicMaterial | undefined)?.dispose();
@@ -197,7 +250,7 @@ export class WalkControls {
       this.#press = this.#pointers.size === 1 ? { x: event.clientX, y: event.clientY, at: performance.now(), moved: 0 } : null;
       if (this.#pointers.size === 2) this.#pinch = this.#pinchDistance();
       // reprendre la main interrompt la marche vers le lieu touché
-      this.#goal = null;
+      this.#goal = null; this.#goalS = null;
     }, { signal });
     dom.addEventListener('pointermove', (event) => {
       const last = this.#pointers.get(event.pointerId);
@@ -236,7 +289,7 @@ export class WalkControls {
     (dom.parentElement ?? dom).addEventListener('wheel', (event) => {
       event.preventDefault();
       if (this.#stillZooming()) return;
-      this.#goal = null;
+      this.#goal = null; this.#goalS = null;
       this.#advance -= Math.sign(event.deltaY) * 3;
     }, { passive: false, signal });
     window.addEventListener('keydown', (event) => {
@@ -245,7 +298,7 @@ export class WalkControls {
       // les flèches ne font pas défiler la page
       if (event.code.startsWith('Arrow')) event.preventDefault();
       this.#keys.add(event.code);
-      this.#goal = null;
+      this.#goal = null; this.#goalS = null;
     }, { signal });
     window.addEventListener('keyup', (event) => this.#keys.delete(event.code), { signal });
     window.addEventListener('blur', () => this.#keys.clear(), { signal });
@@ -270,7 +323,28 @@ export class WalkControls {
 
   /** Le visiteur a touché l'écran : s'il a touché le sol, le promeneur s'y rend. */
   #walkTo(clientX: number, clientY: number): void {
-    this.#goal = this.#groundUnder(clientX, clientY);
+    const goal = this.#groundUnder(clientX, clientY);
+    if (this.#route) { this.#goalS = goal && nearestOnRoute(this.#route, goal.x, goal.z); return; }
+    this.#goal = goal;
+  }
+
+  /** Avance de `delta` mètres sur le trajet (négatif : recule), ou glisse vers le point désigné ; `true` si l'on a bougé. */
+  #stepRoute(delta: number, dt: number): boolean {
+    const route = this.#route!;
+    let target = this.#s + delta;
+    if (delta === 0 && this.#goalS !== null) {
+      const left = this.#goalS - this.#s;
+      if (Math.abs(left) < 0.05) this.#goalS = null;
+      target = this.#s + Math.sign(left) * Math.min(Math.abs(left), ROUTE_RUN_SPEED * dt);
+    }
+    target = MathUtils.clamp(target, 0, route.total);
+    if (target === this.#s) return false;
+    this.#s = target;
+    const at = routeAt(route, target);
+    this.#position.x = at.x;
+    this.#position.z = at.z;
+    this.#eye = at.y;
+    return true;
   }
 
   /** Avance d'un pas si le sol le permet ; à défaut, glisse le long de l'obstacle. */
@@ -293,7 +367,9 @@ export class WalkControls {
     this.#changed = false;
     const keys = this.#keys;
     const pressed = (codes: readonly string[]) => codes.some((code) => keys.has(code));
-    const speed = keys.has('ShiftLeft') || keys.has('ShiftRight') ? RUN_SPEED : WALK_SPEED;
+    const running = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    const speed = this.#route ? (running ? ROUTE_RUN_SPEED : ROUTE_SPEED) : running ? RUN_SPEED : WALK_SPEED;
+    const fastest = this.#route ? ROUTE_RUN_SPEED : RUN_SPEED;
 
     if (keys.has('ArrowLeft')) { this.#yaw += TURN_SPEED * dt; moved = true; }
     if (keys.has('ArrowRight')) { this.#yaw -= TURN_SPEED * dt; moved = true; }
@@ -301,18 +377,23 @@ export class WalkControls {
     // devant soi : −z tourné du cap ; à sa droite : +x tourné du cap
     const sin = Math.sin(this.#yaw), cos = Math.cos(this.#yaw);
     let forward = (pressed(FORWARD_KEYS) ? 1 : 0) - (pressed(BACK_KEYS) ? 1 : 0);
-    const side = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+    // sur un trajet, pas de pas de côté
+    const side = this.#route ? 0 : (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
     let stride = speed * dt;
     if (forward === 0 && side === 0 && Math.abs(this.#advance) > 0.01) {
       // la molette se dépense en douceur, pas d'un bond
-      const spent = MathUtils.clamp(this.#advance, -RUN_SPEED * dt, RUN_SPEED * dt);
+      const spent = MathUtils.clamp(this.#advance, -fastest * dt, fastest * dt);
       this.#advance -= spent;
       forward = Math.sign(spent);
       stride = Math.abs(spent);
     } else if (forward !== 0 || side !== 0) {
       this.#advance = 0;
     }
-    if (forward !== 0 || side !== 0) {
+    if (this.#route) {
+      if (forward !== 0) this.#goalS = null;
+      if (this.#stepRoute(forward * stride, dt)) moved = true;
+      else if (forward !== 0) this.#advance = 0;
+    } else if (forward !== 0 || side !== 0) {
       const norm = Math.hypot(forward, side);
       const dx = ((-sin * forward + cos * side) / norm) * stride;
       const dz = ((-cos * forward - sin * side) / norm) * stride;
@@ -326,7 +407,8 @@ export class WalkControls {
       moved = true;
     }
 
-    const ground = groundAt(this.#ground, this.#position.x, this.#position.z);
+    // sur un trajet, la hauteur est celle de la caméra filmée ; sinon, celle des yeux au-dessus du sol déduit
+    const ground = this.#route ? null : groundAt(this.#ground, this.#position.x, this.#position.z);
     if (ground !== null) {
       const target = ground + EYE_HEIGHT;
       if (Math.abs(target - this.#eye) > 0.005) {

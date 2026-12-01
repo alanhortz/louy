@@ -16,7 +16,7 @@ import { dyno, SparkRenderer, SplatEdit, SplatEditRgbaBlendMode, SplatEditSdf, S
 import { Scene as ThreeScene, Vector3, type PerspectiveCamera, type WebGLRenderer } from 'three';
 import { nearestFirst, type Scan } from '../domain/scans.ts';
 import * as T from '../domain/tiling.ts';
-import { buildGround, type WalkGround } from '../domain/walk.ts';
+import { buildGround, buildRoute, type WalkGround, type WalkRoute } from '../domain/walk.ts';
 
 /** Où en est l'arrivée d'un scan : son téléchargement, puis sa construction à l'écran. */
 export interface ScanProgress {
@@ -55,6 +55,11 @@ export class SplatLayer {
   readonly #loaded = new Set<string>();
   /** Sol de chaque lieu, déduit de ses splats à la première balade ; `null` si l'on ne peut pas y marcher. */
   readonly #grounds = new Map<string, WalkGround | null>();
+  /** Trajet de la visite des lieux filmés à pied, reçu à la première balade ; `null` sans trajet. */
+  readonly #routes = new Map<string, WalkRoute | null>();
+  readonly #routesArriving = new Set<string>();
+  /** Relevés voulus, par identifiant. */
+  #scans = new Map<string, Scan>();
   /**
    * Tracés dont le trait garde la même épaisseur à l'écran, comme sur une carte routière : pour chacun de
    * leurs fichiers, la demi-largeur du trait tel qu'il est fabriqué, et le facteur appliqué à ses taches.
@@ -91,6 +96,7 @@ export class SplatLayer {
   setScans(scans: readonly Scan[], focus?: { x: number; y: number }): void {
     if (focus) this.#focus = focus;
     const wanted = new Map(scans.map((scan) => [scan.id, scan]));
+    this.#scans = wanted;
     for (const [id, url] of this.#urls) {
       // même relevé, même fichier : rien à faire ; un autre fichier (une autre définition) le remplace
       if (wanted.get(id)?.splats !== url) this.#drop(id);
@@ -120,6 +126,7 @@ export class SplatLayer {
     this.#extras.delete(id);
     this.#loaded.delete(id);
     this.#grounds.delete(id);
+    this.#routes.delete(id);
     for (const level of this.#levels.get(id) ?? []) { level.mesh.removeFromParent(); level.mesh.dispose(); this.#strokes.delete(level.mesh); }
     this.#levels.delete(id);
   }
@@ -291,6 +298,30 @@ export class SplatLayer {
       this.#grounds.set(id, buildGround(new Float32Array(points)));
     }
     return this.#grounds.get(id);
+  }
+
+  /**
+   * Trajet de la visite d'un lieu filmé à pied, dans le repère du viewer. `undefined` tant qu'il n'est pas
+   * reçu ; `null` si le lieu n'en a pas, ou si son fichier est illisible.
+   */
+  route(id: string): WalkRoute | null | undefined {
+    if (this.#routes.has(id)) return this.#routes.get(id);
+    const scan = this.#scans.get(id);
+    if (!scan?.route) return null;
+    if (!this.#routesArriving.has(id)) {
+      this.#routesArriving.add(id);
+      const offset = { x: scan.x - T.ORIGIN.x, z: -(scan.y - T.ORIGIN.y) };
+      fetch(scan.route)
+        .then((response) => (response.ok ? response.json() : null))
+        .catch(() => null)
+        .then((data: unknown) => {
+          this.#routesArriving.delete(id);
+          // le relevé a pu être retiré entre-temps
+          if (this.#scans.get(id) === scan) this.#routes.set(id, buildRoute(data, offset));
+          this.#onDirty();
+        });
+    }
+    return undefined;
   }
 
   /**

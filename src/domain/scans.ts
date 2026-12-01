@@ -46,6 +46,12 @@ export interface Scan {
    */
   walk?: { x: number; y: number; azimuth?: number };
   /**
+   * Le lieu est reconstruit d'une visite filmée à pied (intérieurs, lieux abandonnés) : il ne se voit que d'où la
+   * caméra est passée. Adresse du trajet de la caméra ; la balade y est contrainte — avancer et reculer le long du
+   * trajet, le regard seul est libre (voir `WalkRoute`).
+   */
+  route?: string;
+  /**
    * Le lieu n'est pas filmé mais tracé : des splats fabriqués à partir de données (un réseau routier…),
    * à l'échelle du territoire. Ses positions demandent toute la précision disponible, il descend se
    * poser sur le relief à son arrivée, et l'on ne s'y promène pas à pied.
@@ -230,6 +236,8 @@ const isScan = (value: unknown): value is Scan => {
     && (scan.year === undefined || (typeof scan.splats === 'string' && Number.isInteger(scan.year) && scan.year >= 1900 && scan.year <= 2100))
     && (scan.trace === undefined || (typeof scan.splats === 'string' && typeof scan.trace === 'boolean'))
     && (scan.span === undefined || (typeof scan.splats === 'string' && Number.isFinite(scan.span) && scan.span > 0))
+    // le trajet d'une visite à pied : une adresse du site, comme les fichiers du lieu
+    && (scan.route === undefined || (typeof scan.splats === 'string' && typeof scan.route === 'string' && /^\/(?!\/)/.test(scan.route)))
     && (scan.fine === undefined || (typeof scan.splats === 'string' && typeof scan.fine === 'boolean'))
     && (scan.orthophoto === undefined || (typeof scan.splats === 'string' && typeof scan.orthophoto === 'boolean'))
     && (scan.hd === undefined || (typeof scan.splats === 'string' && typeof scan.hd?.splats === 'string' && /^\/(?!\/)/.test(scan.hd.splats) && isSiteList(scan.hd.more)))

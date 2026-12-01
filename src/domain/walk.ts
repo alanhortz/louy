@@ -217,3 +217,83 @@ export function nearestPlace(places: readonly Scan[], x: number, y: number): { s
   }
   return best;
 }
+
+/**
+ * Visite à trajet fixe : un lieu reconstruit d'une visite filmée à pied ne se voit que d'où la caméra est passée.
+ * Ailleurs, la reconstruction n'a rien vu et se défait. Le promeneur avance et recule donc sur le trajet de la
+ * caméra, à sa hauteur ; seul son regard est libre.
+ *
+ * Le trajet vient avec le lieu : `points`, les positions de la caméra, et `look`, la direction où elle regardait,
+ * toutes deux dans le repère du lieu (celui de ses splats), dans l'ordre de la vidéo.
+ */
+export interface WalkRoute {
+  /** Positions lissées, par triplets x, y, z, dans le repère du viewer. */
+  points: Float32Array;
+  /** Direction du regard de la caméra à chaque position, par triplets. */
+  looks: Float32Array;
+  /** Distance parcourue au sol jusqu'à chaque position, en mètres. */
+  lengths: Float32Array;
+  total: number;
+}
+
+/** Demi-largeur, en positions, de la moyenne qui lisse le trajet : une caméra tenue à la main tremble. */
+const ROUTE_SMOOTHING = 3;
+
+/**
+ * Le trajet d'un lieu, tel que le fichier le donne, recalé dans le repère du viewer par `offset` (la place du
+ * lieu dans la carte). `null` si le fichier n'est pas un trajet.
+ */
+export function buildRoute(data: unknown, offset: { x: number; z: number }): WalkRoute | null {
+  const raw = data as { points?: unknown; look?: unknown } | null;
+  const triplets = (value: unknown): number[][] | null =>
+    Array.isArray(value) && value.every((p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite)) ? value as number[][] : null;
+  const points = triplets(raw?.points), looks = triplets(raw?.look);
+  if (!points || !looks || points.length < 2 || looks.length !== points.length) return null;
+  const count = points.length;
+  const route: WalkRoute = { points: new Float32Array(count * 3), looks: new Float32Array(count * 3), lengths: new Float32Array(count), total: 0 };
+  for (let i = 0; i < count; i++) {
+    let x = 0, y = 0, z = 0, n = 0;
+    for (let j = Math.max(0, i - ROUTE_SMOOTHING); j <= Math.min(count - 1, i + ROUTE_SMOOTHING); j++, n++) {
+      x += points[j]![0]!; y += points[j]![1]!; z += points[j]![2]!;
+    }
+    route.points.set([x / n + offset.x, y / n, z / n + offset.z], i * 3);
+    const [lx, ly, lz] = looks[i]!;
+    const norm = Math.hypot(lx!, ly!, lz!) || 1;
+    route.looks.set([lx! / norm, ly! / norm, lz! / norm], i * 3);
+    if (i > 0) {
+      const dx = route.points[i * 3]! - route.points[i * 3 - 3]!, dz = route.points[i * 3 + 2]! - route.points[i * 3 - 1]!;
+      route.lengths[i] = route.lengths[i - 1]! + Math.hypot(dx, dz);
+    }
+  }
+  route.total = route.lengths[count - 1]!;
+  return route;
+}
+
+/** Position et regard de la caméra à `s` mètres du début du trajet, interpolés entre deux positions. */
+export function routeAt(route: WalkRoute, s: number): { x: number; y: number; z: number; look: { x: number; y: number; z: number } } {
+  const { points, looks, lengths } = route;
+  const at = Math.min(Math.max(s, 0), route.total);
+  let lo = 0, hi = lengths.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (lengths[mid]! <= at) lo = mid; else hi = mid;
+  }
+  const span = lengths[hi]! - lengths[lo]!;
+  const k = span > 0 ? (at - lengths[lo]!) / span : 0;
+  const mix = (array: Float32Array, axis: number) => array[lo * 3 + axis]! + (array[hi * 3 + axis]! - array[lo * 3 + axis]!) * k;
+  return { x: mix(points, 0), y: mix(points, 1), z: mix(points, 2), look: { x: mix(looks, 0), y: mix(looks, 1), z: mix(looks, 2) } };
+}
+
+/** Point du trajet le plus proche de (x, z), en mètres depuis son début. */
+export function nearestOnRoute(route: WalkRoute, x: number, z: number): number {
+  const { points, lengths } = route;
+  let best = 0, bestDistance = Infinity;
+  for (let i = 0; i + 1 < lengths.length; i++) {
+    const ax = points[i * 3]!, az = points[i * 3 + 2]!, bx = points[i * 3 + 3]!, bz = points[i * 3 + 5]!;
+    const dx = bx - ax, dz = bz - az, length2 = dx * dx + dz * dz;
+    const k = length2 > 0 ? Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / length2)) : 0;
+    const distance = (ax + dx * k - x) ** 2 + (az + dz * k - z) ** 2;
+    if (distance < bestDistance) { bestDistance = distance; best = lengths[i]! + (lengths[i + 1]! - lengths[i]!) * k; }
+  }
+  return best;
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createActor, createMachine, type AnyEventObject } from 'xstate';
-import { buildGround, canStep, castGround, groundAt, nearestPlace, nearestStand } from '../src/domain/walk.ts';
+import { buildGround, canStep, castGround, groundAt, nearestPlace, nearestStand, buildRoute, nearestOnRoute, routeAt } from '../src/domain/walk.ts';
 import type { Scan } from '../src/domain/scans.ts';
 import { walkMachine, walkPhase } from '../src/machines/walk.machine.ts';
 
@@ -249,5 +249,51 @@ describe('ce que le lieu cache', () => {
     expect(sightBlocked(ground, eye, { x: 55, y: 40, z: 5 })).toBe(false);    // bien plus haut que lui
     expect(sightBlocked(ground, { ...eye, z: 17 }, { x: 55, y: 4, z: 17 })).toBe(false); // à côté
     expect(sightBlocked(ground, eye, { x: 20, y: 4, z: 5 })).toBe(false);     // devant lui
+  });
+});
+
+describe('visite à trajet fixe', () => {
+  // un trajet en L, un point tous les 50 cm comme une caméra filmée : 10 m vers l'est, puis 10 m vers le nord (z diminue)
+  const points: number[][] = [], look: number[][] = [];
+  for (let k = 0; k <= 20; k++) { points.push([k / 2, 1.6, 0]); look.push([2, 0, 0]); }
+  for (let k = 1; k <= 20; k++) { points.push([10, 1.6, -k / 2]); look.push([0, 0, -1]); }
+  const data = { points, look };
+
+  it('lit le trajet, lissé, et le recale dans la carte', () => {
+    const route = buildRoute(data, { x: 100, z: 200 })!;
+    expect(route).not.toBeNull();
+    expect(route.points[0]).toBeCloseTo(100.75, 3);             // moyenne des positions 0 à 3
+    expect(route.points[2]).toBeCloseTo(200, 3);
+    expect(route.total).toBeGreaterThan(17.5);                   // les bouts perdent 75 cm au lissage
+    expect(route.total).toBeLessThan(20);                        // le coin est un peu arrondi
+    expect(route.looks[0]).toBeCloseTo(1, 6);                    // regard normalisé
+  });
+
+  it('refuse ce qui n’est pas un trajet', () => {
+    expect(buildRoute(null, { x: 0, z: 0 })).toBeNull();
+    expect(buildRoute({ points: [[0, 0, 0]], look: [[1, 0, 0]] }, { x: 0, z: 0 })).toBeNull();
+    expect(buildRoute({ points, look: look.slice(1) }, { x: 0, z: 0 })).toBeNull();
+    expect(buildRoute({ points: [[0, 0, 0], [1, Number.NaN, 0]], look: [[1, 0, 0], [1, 0, 0]] }, { x: 0, z: 0 })).toBeNull();
+  });
+
+  it('se parcourt du début à la fin, et pas au-delà', () => {
+    const route = buildRoute(data, { x: 0, z: 0 })!;
+    const last = route.lengths.length - 1;
+    expect(routeAt(route, -5).x).toBeCloseTo(route.points[0]!, 5);
+    const end = routeAt(route, route.total + 50);
+    expect(end.x).toBeCloseTo(route.points[last * 3]!, 5);
+    expect(end.z).toBeCloseTo(route.points[last * 3 + 2]!, 5);
+    expect(routeAt(route, route.total / 2).y).toBeCloseTo(1.6, 5);
+    // à mi-chemin du premier bras, on regarde vers l'est
+    expect(routeAt(route, 4).look.x).toBeCloseTo(1, 5);
+  });
+
+  it('rattache un point de la carte au trajet', () => {
+    const route = buildRoute(data, { x: 0, z: 0 })!;
+    expect(nearestOnRoute(route, -20, 0)).toBe(0);
+    expect(nearestOnRoute(route, 30, -30)).toBeCloseTo(route.total, 3);
+    const s = nearestOnRoute(route, 5, 3);                       // au sud du premier bras
+    expect(routeAt(route, s).x).toBeCloseTo(5, 1);
+    expect(routeAt(route, s).z).toBeCloseTo(0, 3);
   });
 });

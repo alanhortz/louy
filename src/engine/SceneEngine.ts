@@ -11,7 +11,7 @@ import { locale } from '../i18n/index.ts';
 import { Color, Group, MathUtils, PerspectiveCamera, Scene as ThreeScene, Vector3, WebGLRenderer, Quaternion,
 } from 'three';
 
-import { castGround, nearestStand, sightBlocked, type WalkGround } from '../domain/walk.ts';
+import { castGround, nearestOnRoute, nearestStand, routeAt, sightBlocked, type WalkGround } from '../domain/walk.ts';
 import { WalkControls } from './WalkControls.ts';
 
 import type { QualityProfile } from '../domain/quality.ts';
@@ -644,7 +644,9 @@ export class SceneEngine {
     const request = this.#walkRequest;
     if (!request) return;
     const ground = this.#splats?.ground(request.scanId);
-    if (ground === undefined) return;
+    // un lieu filmé à pied a son trajet : on l'attend aussi
+    const route = this.#splats?.route(request.scanId);
+    if (ground === undefined || route === undefined) return;
     this.#walkRequest = null;
     // le regard ne vaut que pour le point qu'il a désigné : une balade ouverte autrement part de son point annoncé
     const ray = this.#pickRay?.x === request.x && this.#pickRay.y === request.y ? this.#pickRay : null;
@@ -653,12 +655,15 @@ export class SceneEngine {
     // le regard du clic rencontre le sol du lieu lui-même ; à défaut, on se pose au plus près du point annoncé
     const start = ground && ((ray && castGround(ground, ray.origin, ray.direction, 20000)) ?? nearestStand(ground, worldX, worldZ));
     if (!ground || !start) return this.#listeners.onWalkFailed();
+    // sur un trajet : au point le plus proche de celui que le regard a désigné, sinon à son début, dans le regard de la caméra filmée
+    const s = route && (ray ? nearestOnRoute(route, start.x, start.z) : 0);
+    const look = route && routeAt(route, s ?? 0).look;
     this.#endOrbit();
     this.#controls.enabled = false;
     this.#camera.fov = WALK_FOV;
     // sans cap imposé, on arrive en regardant dans le sens de la carte
-    const yaw = request.azimuth === undefined ? this.#controls.azimuth : -request.azimuth * DEG;
-    this.#walk = new WalkControls(this.#camera, this.#canvas, ground, start, yaw);
+    const yaw = look ? Math.atan2(-look.x, -look.z) : request.azimuth === undefined ? this.#controls.azimuth : -request.azimuth * DEG;
+    this.#walk = new WalkControls(this.#camera, this.#canvas, ground, start, yaw, route ? { route, s: s ?? 0 } : null);
     this.#walkGround = ground;
     this.#listeners.onWalkEntered();
   }

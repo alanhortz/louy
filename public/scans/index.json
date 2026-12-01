@@ -161,13 +161,13 @@
   {
     "id": "veves",
     "name": "Château de Vêves, Celles",
-    "i18n": {"en": {"name": "Vêves Castle, Celles", "note": "A drone flight around the castle, reconstructed in 3D from the 4K version of the video and aligned with the LiDAR relief."}, "nl": {"name": "Kasteel van Vêves, Celles", "note": "Een dronevlucht rond het kasteel, in 3D gereconstrueerd uit de 4K-versie van de video en uitgelijnd op het LiDAR-reliëf."}},
+    "i18n": {"en": {"name": "Vêves Castle, Celles", "note": "A drone flight around the castle, reconstructed in 3D from the video and aligned with the LiDAR relief."}, "nl": {"name": "Kasteel van Vêves, Celles", "note": "Een dronevlucht rond het kasteel, in 3D gereconstrueerd uit de video en uitgelijnd op het LiDAR-reliëf."}},
     "x": 693807,
     "y": 601258,
     "splats": "/scans/veves.spz",
     "preview": "/scans/veves-apercu.spz",
     "light": "/scans/veves-leger.spz",
-    "note": "Un vol de drone autour du château, reconstruit en volume depuis la version 4K de la vidéo et calé sur le relief LiDAR.",
+    "note": "Un vol de drone autour du château, reconstruit en volume depuis la vidéo et calé sur le relief LiDAR.",
     "credit": {
       "author": "Skyfly_be",
       "title": "The Castle of Vêves (Dinant - Belgium) - Drone footage Ultra HD 4K",
@@ -187,13 +187,13 @@
   {
     "id": "jemeppe",
     "name": "Château de Jemeppe, Hargimont",
-    "i18n": {"en": {"name": "Jemeppe Castle, Hargimont", "note": "A drone flight around the castle, reconstructed in 3D from the 4K version of the video and aligned with the LiDAR relief."}, "nl": {"name": "Kasteel van Jemeppe, Hargimont", "note": "Een dronevlucht rond het kasteel, in 3D gereconstrueerd uit de 4K-versie van de video en uitgelijnd op het LiDAR-reliëf."}},
+    "i18n": {"en": {"name": "Jemeppe Castle, Hargimont", "note": "A drone flight around the castle, reconstructed in 3D from the video and aligned with the LiDAR relief."}, "nl": {"name": "Kasteel van Jemeppe, Hargimont", "note": "Een dronevlucht rond het kasteel, in 3D gereconstrueerd uit de video en uitgelijnd op het LiDAR-reliëf."}},
     "x": 717485,
     "y": 597672,
     "splats": "/scans/jemeppe.spz",
     "preview": "/scans/jemeppe-apercu.spz",
     "light": "/scans/jemeppe-leger.spz",
-    "note": "Un vol de drone autour du château, reconstruit en volume depuis la version 4K de la vidéo et calé sur le relief LiDAR.",
+    "note": "Un vol de drone autour du château, reconstruit en volume depuis la vidéo et calé sur le relief LiDAR.",
     "credit": {
       "author": "Skyfly_be",
       "title": "Castle of Jemeppe (Marche - Belgium) - Drone footage Ultra HD 4K",
@@ -213,13 +213,13 @@
   {
     "id": "chevremont",
     "name": "Basilique de Chèvremont, Chaudfontaine",
-    "i18n": {"en": {"name": "Chèvremont Basilica, Chaudfontaine", "note": "A drone flight around the basilica, reconstructed in 3D from the 4K version of the video and aligned with the LiDAR relief."}, "nl": {"name": "Basiliek van Chèvremont, Chaudfontaine", "note": "Een dronevlucht rond de basiliek, in 3D gereconstrueerd uit de 4K-versie van de video en uitgelijnd op het LiDAR-reliëf."}},
+    "i18n": {"en": {"name": "Chèvremont Basilica, Chaudfontaine", "note": "A drone flight around the basilica, reconstructed in 3D from the video and aligned with the LiDAR relief."}, "nl": {"name": "Basiliek van Chèvremont, Chaudfontaine", "note": "Een dronevlucht rond de basiliek, in 3D gereconstrueerd uit de video en uitgelijnd op het LiDAR-reliëf."}},
     "x": 740040.4,
     "y": 643797.3,
     "splats": "/scans/chevremont.spz",
     "preview": "/scans/chevremont-apercu.spz",
     "light": "/scans/chevremont-leger.spz",
-    "note": "Un vol de drone autour de la basilique, reconstruit en volume depuis la version 4K de la vidéo et calé sur le relief LiDAR.",
+    "note": "Un vol de drone autour de la basilique, reconstruit en volume depuis la vidéo et calé sur le relief LiDAR.",
     "credit": {
       "author": "Skyfly_be",
       "title": "Basilica of Our Lady of Chèvremont (Belgium) - Drone footage Ultra HD 4K",
@@ -236,15 +236,115 @@
     }
   },
   {
+    "id": "mirwart",
+    "name": "Château de Mirwart, Saint-Hubert",
+    "i18n": {"en": {"name": "Mirwart Castle, Saint-Hubert", "note": "A drone flight around the castle, reconstructed in 3D from the video and aligned with the LiDAR relief."}, "nl": {"name": "Kasteel van Mirwart, Saint-Hubert", "note": "Een dronevlucht rond het kasteel, in 3D gereconstrueerd uit de video en uitgelijnd op het LiDAR-reliëf."}},
+    "x": 713678.0,
+    "y": 582987.0,
+    "splats": "/scans/mirwart.spz",
+    "preview": "/scans/mirwart-apercu.spz",
+    "light": "/scans/mirwart-leger.spz",
+    "note": "Un vol de drone autour du château, reconstruit en volume depuis la vidéo et calé sur le relief LiDAR.",
+    "credit": {
+      "author": "Skyfly_be",
+      "title": "Castle of Mirwart (Saint-Hubert - Belgium) - Drone footage Ultra HD 4K",
+      "url": "https://www.youtube.com/watch?v=wvpe00eOxrc",
+      "licence": "© Skyfly_be, avec son accord",
+      "i18n": {"en": {"licence": "© Skyfly_be, with their permission"}, "nl": {"licence": "© Skyfly_be, met diens toestemming"}},
+      "instagram": "https://www.instagram.com/skyfly_be/"
+    },
+    "view": {
+      "x": 713674.8,
+      "y": 582989.6,
+      "height": 160,
+      "azimuth": 158
+    }
+  },
+  {
+    "id": "modave",
+    "name": "Château de Modave, Modave",
+    "i18n": {"en": {"name": "Modave Castle, Modave", "note": "A drone flight around the castle, reconstructed in 3D from the video and aligned with the LiDAR relief."}, "nl": {"name": "Kasteel van Modave, Modave", "note": "Een dronevlucht rond het kasteel, in 3D gereconstrueerd uit de video en uitgelijnd op het LiDAR-reliëf."}},
+    "x": 715212.0,
+    "y": 625970.0,
+    "splats": "/scans/modave.spz",
+    "preview": "/scans/modave-apercu.spz",
+    "light": "/scans/modave-leger.spz",
+    "note": "Un vol de drone autour du château, reconstruit en volume depuis la vidéo et calé sur le relief LiDAR.",
+    "credit": {
+      "author": "Skyfly_be",
+      "title": "Castle of Modave (Modave - Belgium) - Drone footage Ultra HD 4K",
+      "url": "https://www.youtube.com/watch?v=6MY5OsU5Ikc",
+      "licence": "© Skyfly_be, avec son accord",
+      "i18n": {"en": {"licence": "© Skyfly_be, with their permission"}, "nl": {"licence": "© Skyfly_be, met diens toestemming"}},
+      "instagram": "https://www.instagram.com/skyfly_be/"
+    },
+    "view": {
+      "x": 715221.1,
+      "y": 625999.3,
+      "height": 520,
+      "azimuth": 329
+    }
+  },
+  {
+    "id": "reinhardstein",
+    "name": "Château de Reinhardstein, Robertville",
+    "i18n": {"en": {"name": "Reinhardstein Castle, Robertville", "note": "A drone flight around the castle, reconstructed in 3D from the video and aligned with the LiDAR relief."}, "nl": {"name": "Burcht Reinhardstein, Robertville", "note": "Een dronevlucht rond het kasteel, in 3D gereconstrueerd uit de video en uitgelijnd op het LiDAR-reliëf."}},
+    "x": 773111.0,
+    "y": 628314.0,
+    "splats": "/scans/reinhardstein.spz",
+    "preview": "/scans/reinhardstein-apercu.spz",
+    "light": "/scans/reinhardstein-leger.spz",
+    "note": "Un vol de drone autour du château, reconstruit en volume depuis la vidéo et calé sur le relief LiDAR.",
+    "credit": {
+      "author": "Skyfly_be",
+      "title": "Castle of Reinhardstein (Malmedy - Belgium) - Drone footage Ultra HD 4K",
+      "url": "https://www.youtube.com/watch?v=K33MzYD1zvs",
+      "licence": "© Skyfly_be, avec son accord",
+      "i18n": {"en": {"licence": "© Skyfly_be, with their permission"}, "nl": {"licence": "© Skyfly_be, met diens toestemming"}},
+      "instagram": "https://www.instagram.com/skyfly_be/"
+    },
+    "view": {
+      "x": 773115.5,
+      "y": 628312.0,
+      "height": 140,
+      "azimuth": 102
+    }
+  },
+  {
+    "id": "walzin",
+    "name": "Château de Walzin, Dinant",
+    "i18n": {"en": {"name": "Walzin Castle, Dinant", "note": "A drone flight around the castle, reconstructed in 3D from the video and aligned with the LiDAR relief."}, "nl": {"name": "Kasteel van Walzin, Dinant", "note": "Een dronevlucht rond het kasteel, in 3D gereconstrueerd uit de video en uitgelijnd op het LiDAR-reliëf."}},
+    "x": 689568.0,
+    "y": 601092.0,
+    "splats": "/scans/walzin.spz",
+    "preview": "/scans/walzin-apercu.spz",
+    "light": "/scans/walzin-leger.spz",
+    "note": "Un vol de drone autour du château, reconstruit en volume depuis la vidéo et calé sur le relief LiDAR.",
+    "credit": {
+      "author": "Skyfly_be",
+      "title": "Castle of Walzin (Dinant - Belgium) - Drone footage Ultra HD 4K",
+      "url": "https://www.youtube.com/watch?v=jhkdg998vDU",
+      "licence": "© Skyfly_be, avec son accord",
+      "i18n": {"en": {"licence": "© Skyfly_be, with their permission"}, "nl": {"licence": "© Skyfly_be, met diens toestemming"}},
+      "instagram": "https://www.instagram.com/skyfly_be/"
+    },
+    "view": {
+      "x": 689586.7,
+      "y": 601109.8,
+      "height": 250,
+      "azimuth": 340
+    }
+  },
+  {
     "id": "fallais",
     "name": "Château de Fallais, Braives",
-    "i18n": {"en": {"name": "Fallais Castle, Braives", "note": "A drone flight around the castle and its moat, reconstructed in 3D from the 4K version of the video and aligned with the LiDAR relief."}, "nl": {"name": "Kasteel van Fallais, Braives", "note": "Een dronevlucht rond het kasteel en zijn slotgracht, in 3D gereconstrueerd uit de 4K-versie van de video en uitgelijnd op het LiDAR-reliëf."}},
+    "i18n": {"en": {"name": "Fallais Castle, Braives", "note": "A drone flight around the castle and its moat, reconstructed in 3D from the video and aligned with the LiDAR relief."}, "nl": {"name": "Kasteel van Fallais, Braives", "note": "Een dronevlucht rond het kasteel en zijn slotgracht, in 3D gereconstrueerd uit de video en uitgelijnd op het LiDAR-reliëf."}},
     "x": 706787.3,
     "y": 644461.9,
     "splats": "/scans/fallais.spz",
     "preview": "/scans/fallais-apercu.spz",
     "light": "/scans/fallais-leger.spz",
-    "note": "Un vol de drone autour du château et de ses douves, reconstruit en volume depuis la version 4K de la vidéo et calé sur le relief LiDAR.",
+    "note": "Un vol de drone autour du château et de ses douves, reconstruit en volume depuis la vidéo et calé sur le relief LiDAR.",
     "credit": {
       "author": "Skyfly_be",
       "title": "Castle of Fallais (Fallais - Belgium) - Drone footage Ultra HD 4K",
@@ -263,13 +363,13 @@
   {
     "id": "val-dieu",
     "name": "Abbaye du Val-Dieu, Aubel",
-    "i18n": {"en": {"name": "Val-Dieu Abbey, Aubel", "note": "A drone flight around the abbey, its cloister and its gardens, reconstructed in 3D from the 4K version of the video and aligned with the LiDAR relief."}, "nl": {"name": "Abdij van Val-Dieu, Aubel", "note": "Een dronevlucht rond de abdij, haar kloostergang en haar tuinen, in 3D gereconstrueerd uit de 4K-versie van de video en uitgelijnd op het LiDAR-reliëf."}},
+    "i18n": {"en": {"name": "Val-Dieu Abbey, Aubel", "note": "A drone flight around the abbey, its cloister and its gardens, reconstructed in 3D from the video and aligned with the LiDAR relief."}, "nl": {"name": "Abdij van Val-Dieu, Aubel", "note": "Een dronevlucht rond de abdij, haar kloostergang en haar tuinen, in 3D gereconstrueerd uit de video en uitgelijnd op het LiDAR-reliëf."}},
     "x": 751579.0,
     "y": 655029.0,
     "splats": "/scans/val-dieu.spz",
     "preview": "/scans/val-dieu-apercu.spz",
     "light": "/scans/val-dieu-leger.spz",
-    "note": "Un vol de drone autour de l’abbaye, de son cloître et de ses jardins, reconstruit en volume depuis la version 4K de la vidéo et calé sur le relief LiDAR.",
+    "note": "Un vol de drone autour de l’abbaye, de son cloître et de ses jardins, reconstruit en volume depuis la vidéo et calé sur le relief LiDAR.",
     "credit": {
       "author": "Skyfly_be",
       "title": "Val-Dieu Abbey (Aubel - Belgium) - Drone footage Ultra HD 4K",
