@@ -329,10 +329,10 @@
       "instagram": "https://www.instagram.com/skyfly_be/"
     },
     "view": {
-      "x": 689586.7,
-      "y": 601109.8,
-      "height": 250,
-      "azimuth": 340
+      "x": 689547,
+      "y": 601117,
+      "height": 80,
+      "azimuth": 338
     }
   },
   {
@@ -354,10 +354,10 @@
       "instagram": "https://www.instagram.com/skyfly_be/"
     },
     "view": {
-      "x": 706775,
-      "y": 644475,
-      "height": 160,
-      "azimuth": 20
+      "x": 706760,
+      "y": 644470,
+      "height": 64,
+      "azimuth": 48
     }
   },
   {
