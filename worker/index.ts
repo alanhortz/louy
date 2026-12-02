@@ -406,6 +406,35 @@ async function fetchUpstream(upstream: Upstream, refusals: string[] = []): Promi
   });
 }
 
+/**
+ * Le SPW rend parfois, pour une tuile qui a des données, une image entièrement transparente (constaté en
+ * décembre 2026 : huit fois sur dix pendant des heures, sur le relief). Gardée en cache comme immuable, elle
+ * noircissait la carte pour tout le monde, pour toujours. Ces images vides ont une taille fixe, par taille de
+ * tuile : on les reconnaît à elle, on redemande, et l'on ne garde jamais une tuile vide.
+ */
+const BLANK_PNG_BYTES: Readonly<Record<number, number>> = { 272: 934, 544: 2430, 1088: 7192 };
+const BLANK_RETRIES = 4;
+const SHORT = 'public, max-age=60';
+
+function looksBlank(route: string, bytes: number): boolean {
+  const tile = parseTilePath(route);
+  return !!tile && tile.format === 'png' && BLANK_PNG_BYTES[tile.px] === bytes;
+}
+
+/** La tuile, redemandée tant que le SPW la rend vide ; `blank` si elle l'est restée. */
+async function fetchTile(upstream: Upstream, route: string, refusals: string[]): Promise<{ response: Response; blank: boolean } | null> {
+  let last: { body: ArrayBuffer; headers: Headers } | null = null;
+  for (let attempt = 0; attempt < BLANK_RETRIES; attempt++) {
+    const response = await fetchUpstream(upstream, refusals);
+    if (!response) return null;
+    const body = await response.arrayBuffer();
+    last = { body, headers: response.headers };
+    if (!looksBlank(route, body.byteLength)) return { response: new Response(body, { headers: response.headers }), blank: false };
+  }
+  const headers = new Headers(last!.headers); headers.set('Cache-Control', SHORT);
+  return { response: new Response(last!.body, { headers }), blank: true };
+}
+
 /** Millésimes datés : ceux que le film du temps parcourt. */
 const FILM_SUFFIXES = VINTAGES.filter((vintage) => vintage.id !== LATEST_VINTAGE).map((vintage) => vintage.suffix);
 const siblingPath = edgeTileUrl('');
@@ -423,8 +452,8 @@ async function warmSiblings(cache: Cache, origin: string, route: string): Promis
     const upstream = tileUpstream(path);
     if (!upstream) continue;
     try {
-      const response = await fetchUpstream(upstream);
-      if (response) await cache.put(new Request(origin + PREFIX + path), response);
+      const fetched = await fetchTile(upstream, path, []);
+      if (fetched && !fetched.blank) await cache.put(new Request(origin + PREFIX + path), fetched.response);
     } catch { /* un millésime manqué sera simplement demandé plus tard, par le chemin ordinaire */ }
   }
 }
@@ -443,12 +472,16 @@ async function relay(request: Request, env: Env, context: ExecutionContext): Pro
   // la clef ignore la chaîne de requête : impossible de fragmenter le cache par des paramètres
   const key = new Request(origin + pathname);
   const cached = await cache.match(key);
-  // déjà en cache : ses millésimes voisins ont été préparés avec elle
-  if (cached) return cached;
+  // déjà en cache : ses millésimes voisins ont été préparés avec elle — sauf une tuile vide gardée avant que l'on
+  // ne sache les reconnaître : on la redemande, et le cache se répare au fil des visites
+  const tile = parseTilePath(route);
+  if (cached && !(tile && looksBlank(route, Number(cached.headers.get('Content-Length')) || (await cached.clone().arrayBuffer()).byteLength))) return cached;
 
   const refusals: string[] = [];
-  const response = await fetchUpstream(upstream, refusals);
-  if (!response) return refusal(502, `La source n’a pas rendu cette ressource (${refusals.join(' ; ') || 'réponse inattendue'})`);
+  const fetched = tile ? await fetchTile(upstream, route, refusals) : await fetchUpstream(upstream, refusals).then((r) => r && { response: r, blank: false });
+  if (!fetched) return refusal(502, `La source n’a pas rendu cette ressource (${refusals.join(' ; ') || 'réponse inattendue'})`);
+  const { response, blank } = fetched;
+  if (blank) return response;                                // jamais en cache : redemandée à la prochaine visite
 
   context.waitUntil(cache.put(key, response.clone()));
   if (searchParams.has(WARM_FLAG)) context.waitUntil(warmSiblings(cache, origin, route));

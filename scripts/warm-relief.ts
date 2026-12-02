@@ -8,6 +8,8 @@
  *   <relais>   http://localhost:8787 (wrangler dev), http://localhost:5173 (Vite, qui relaie) ou https://louy.be
  *   --niveaux  toute la Wallonie, du niveau grossier au fin (défaut 2-7 : tuiles de 65 km à 2 km, ~5 000 tuiles)
  *   --zones    autour de chaque lieu du manifeste des scans, niveaux et rayon en mètres (défaut 8-11:600)
+ *   --lieux    seulement ces lieux du manifeste, par identifiant (« ecole-du-graffiti,walzin ») : un lieu nouveau
+ *              se prépare sans attendre son tour derrière tous les autres
  *   --etat     où se souvenir des tuiles prêtes, pour reprendre (défaut scripts/.relief-prechauffe.json)
  *   --cadence  tuiles entamées par heure, au plus (défaut 120). Chaque tuile coûte au Worker une vingtaine
  *              d'invocations (seize étapes, l'appel, quelques passages) : sur le plan gratuit de Cloudflare,
@@ -62,7 +64,8 @@ function tilesOf(level: number, within?: { xmin: number; ymin: number; xmax: num
 function places(): { name: string; x: number; y: number }[] {
   try {
     const manifest = JSON.parse(readFileSync('public/scans/index.json', 'utf8')) as { id: string; x: number; y: number }[];
-    return manifest.map((scan) => ({ name: scan.id, x: scan.x, y: scan.y }));
+    const choisis = option('lieux', '').split(',').filter(Boolean);
+    return manifest.filter((scan) => choisis.length === 0 || choisis.includes(scan.id)).map((scan) => ({ name: scan.id, x: scan.x, y: scan.y }));
   } catch { return []; }
 }
 

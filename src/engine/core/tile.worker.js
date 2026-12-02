@@ -54,10 +54,24 @@ function lookup(lut, packed) {
 
 /* ------------------------------------------------------- decodage image --- */
 
+/**
+ * Le SPW rend parfois, pour une tuile qui a des donnees, une image PNG entierement transparente, de taille fixe
+ * par taille de tuile (constate en decembre 2026, sur le relief) : lue telle quelle, la carte reste noire. On la
+ * reconnait a sa taille et l'on redemande ; le relais du site fait de meme, et ne la garde jamais.
+ */
+const BLANK_PNG_BYTES = { 272: 934, 544: 2430, 1088: 7192 };
+const BLANK_RETRIES = 4;
+
 async function fetchPixels(url, px, signal) {
-  const res = await fetch(url, { signal, credentials: 'omit' });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const blob = await res.blob();
+  let blob = null;
+  for (let attempt = 0; attempt < BLANK_RETRIES; attempt++) {
+    // une tuile redemandee ne doit pas revenir du cache du navigateur
+    const res = await fetch(url, { signal, credentials: 'omit', cache: attempt === 0 ? 'default' : 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    blob = await res.blob();
+    if (!(blob.type === 'image/png' && BLANK_PNG_BYTES[px] === blob.size)) break;
+    await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
+  }
   const bmp = await createImageBitmap(blob);
   const canvas = new OffscreenCanvas(px, px);
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
