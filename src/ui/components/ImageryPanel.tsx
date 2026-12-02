@@ -1,6 +1,6 @@
 import { useSelector } from '@xstate/react';
 import { useTranslation } from 'react-i18next';
-import { AERIAL_LABEL, CLOUD_LABEL, ORTHO_LABEL, isWalkable, walkStart, type Scan } from '../../domain/scans.ts';
+import { AERIAL_LABEL, ART_LABEL, CLOUD_LABEL, ORTHO_LABEL, isArtPlace, isWalkable, walkStart, type Scan } from '../../domain/scans.ts';
 import { AERIAL_LAYER, CLOUD_LAYER, ORTHO_LAYER } from '../../machines/scans.layer.ts';
 import { layerFeed, layerKept, layerSelection } from '../../machines/selectionLayer.machine.ts';
 import { useApp, useChild, useLayer } from '../actors.ts';
@@ -57,10 +57,11 @@ function DrawnPanel({ name }: { name: string }) {
       )}
 
       {enabled && scan && (
-        <section className="feature-card" aria-label={`${t(kind.label)} : ${l(scan, 'name')}`}>
+        <section className="feature-card" aria-label={`${t(isArtPlace(scan) ? ART_LABEL : kind.label)} : ${l(scan, 'name')}`}>
           <header className="feature-card-header">
             <div className="feature-card-title">
-              <span className="imagery-kicker">{t(kind.label)}</span>
+              {/* une œuvre de rue qui est un lieu (un mur peint) se décrit ici, mais sous son propre calque */}
+              <span className="imagery-kicker">{t(isArtPlace(scan) ? ART_LABEL : kind.label)}</span>
               <span className="imagery-name">{l(scan, 'name')}</span>
             </div>
             <button

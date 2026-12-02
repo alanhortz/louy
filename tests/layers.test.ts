@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { createMachine, createActor, sendTo, waitFor, type AnyActorLogic, type AnyEventObject } from 'xstate';
 import { createTelemetryInspector } from '../src/app/inspector.ts';
-import { fitFlyover, objectLabel, parseScans, scansSpread, type Scan } from '../src/domain/scans.ts';
+import { fitFlyover, isArtPlace, objectLabel, parseScans, scansSpread, type Scan } from '../src/domain/scans.ts';
 import { createLayersMachine, layerRef } from '../src/machines/layers.machine.ts';
 import { objectMachine, objectPage } from '../src/machines/object.machine.ts';
 import { aerialLayer, artLayer, drawnScans, funLayer, objectsLayer, survivalLayer } from '../src/machines/scans.layer.ts';
@@ -368,10 +368,11 @@ describe('calque « Street art »', () => {
     spy.mockRestore();
   });
 
-  it('n’accepte qu’un genre connu, sur un objet, et dans une seule catégorie', () => {
+  it('n’accepte qu’un genre connu, sur un objet ou un lieu filmé, et dans une seule catégorie', () => {
     expect(parseScans([fresque])).toHaveLength(1);
     expect(parseScans([{ ...fresque, art: 'musée' }])).toEqual([]);
-    expect(parseScans([{ ...citadelle, art: 'street' }])).toEqual([]);
+    // un mur peint filmé à pied : un lieu (ses splats, sans maillage) peut être une œuvre de rue
+    expect(parseScans([{ ...citadelle, art: 'street' }])).toHaveLength(1);
     expect(parseScans([{ ...fresque, fun: 'arcade' }])).toEqual([]);
     expect(objectLabel(fresque)).toBe('layer.art');
   });
@@ -379,7 +380,20 @@ describe('calque « Street art »', () => {
   it('classe en art de rue les œuvres publiées de Namur', () => {
     const published = parseScans(JSON.parse(readFileSync(new URL('../public/scans/index.json', import.meta.url), 'utf8')));
     expect(published.filter((scan) => scan.art === 'street').map((scan) => scan.id).sort())
-      .toEqual(['detail-facade-namur', 'lettres-namur', 'mur-peint-namur', 'poteau-autocollants-saint-aubain']);
+      .toEqual(['detail-facade-namur', 'ecole-du-graffiti', 'lettres-namur', 'mur-peint-namur', 'poteau-autocollants-saint-aubain']);
+  });
+
+  it('signale un mur peint dans le calque Street art, et non dans l’imagerie qui le dessine', async () => {
+    const mur: Scan = { ...citadelle, id: 'mur', art: 'street' };
+    expect(isArtPlace(mur)).toBe(true);
+    expect(isArtPlace(fresque)).toBe(false);
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify([citadelle, mur, fresque])));
+    const signal = new AbortController().signal;
+    expect((await artLayer.load(signal)).map((scan) => scan.id)).toEqual(['mur', 'fresque']);
+    const lieux = await aerialLayer.load(signal);
+    expect(lieux.map((scan) => scan.id)).toContain('mur');
+    expect(aerialLayer.markers(lieux, { selectedId: null, distance: 1000, keptIds: [] }).map((marker) => marker.id)).not.toContain('mur');
+    spy.mockRestore();
   });
 
   it('ouvre l’œuvre touchée, sous son propre nom de calque', async () => {

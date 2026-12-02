@@ -16,7 +16,7 @@
 import { assign, fromCallback, raise, sendTo, setup, type ActorRefFrom, type SnapshotFrom, enqueueActions } from 'xstate';
 import { PROJECT } from '../config/project.ts';
 import { QUALITY_PROFILES } from '../domain/quality.ts';
-import { fitFlyover, isPlacedObject, scanFlyover, type Scan, scansWorthPreloading } from '../domain/scans.ts';
+import { fitFlyover, isArtPlace, isPlacedObject, scanFlyover, type Scan, scansWorthPreloading } from '../domain/scans.ts';
 import { resolveScene } from '../domain/scene.ts';
 import { periodPatch } from '../domain/period.ts';
 import { timelineSteps, timelineTint, type FilmFraming } from '../domain/timeline.ts';
@@ -747,6 +747,15 @@ export const appMachine = setup({
             ],
           },
           {
+            // une œuvre de rue qui est un lieu (un mur peint) : sa sélection passe à l'imagerie, qui la dessine, ouvre sa
+            // fiche et propose sa visite
+            guard: ({ event }) => event.layer === ART_LAYER && event.item !== null && isArtPlace(event.item as Scan),
+            actions: [
+              sendTo('layers', ({ event }) => ({ type: 'layers.picked', layer: AERIAL_LAYER, id: (event.item as Scan).id, members: [(event.item as Scan).id] })),
+              sendTo('layers', { type: 'layers.dismissed', layer: ART_LAYER }),
+            ],
+          },
+          {
             // un objet relevé de près posé dans la carte s'y dessine dès qu'il est sélectionné — par un toucher ou par
             // un lien partagé ; sa sélection tombée ou passée à un autre, il s'efface
             guard: ({ event }) => OBJECT_LAYERS.includes(event.layer),
@@ -814,6 +823,8 @@ export const appMachine = setup({
             guard: ({ event }) => OBJECT_LAYERS.includes(event.layer),
             actions: enqueueActions(({ context, event, enqueue }) => {
               const scan = event.item as Scan;
+              // une œuvre de rue qui est un lieu s'ouvre par l'imagerie (voir la sélection) : pas de visionneuse
+              if (isArtPlace(scan)) return;
               if (isPlacedObject(scan) && context.shownObjectFresh) {
                 enqueue.assign({ shownObjectFresh: false });
                 enqueue.sendTo('viewer', { type: 'viewer.flyoverRequested', flyover: scanFlyover(scan) });

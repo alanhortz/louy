@@ -15,7 +15,7 @@
  * carte qui les rassemble sous un seul, avec leur nombre.
  */
 
-import { cloudScans, isArtScan, isBackedScan, isFunScan, isObjectScan, isSurvivalScan, orthophotoScans, placeScans, type Scan } from '../domain/scans.ts';
+import { cloudScans, isArtPlace, isArtScan, isBackedScan, isFunScan, isObjectScan, isSurvivalScan, orthophotoScans, placeScans, type Scan } from '../domain/scans.ts';
 import type { ScanFeature } from '../engine/overlays/scanMarkers.ts';
 import { loadScans } from '../services/scans.ts';
 import type { SportSequence } from '../domain/sports.ts';
@@ -58,7 +58,9 @@ const toFeature = (scan: Scan): ScanFeature =>
 export const aerialLayer: SelectionLayerSpec<Scan> = {
   name: AERIAL_LAYER,
   load: async (signal) => placeScans(await loadScans(signal)),
-  markers: (scans, { selectedId, keptIds }) => scans.map((scan): ScanFeature => ({
+  // une œuvre de rue qui est un lieu reste un élément de l'imagerie (dessin, fiche, visite), mais son marqueur est dans le
+  // calque Street art
+  markers: (scans, { selectedId, keptIds }) => scans.filter((scan) => !isArtPlace(scan)).map((scan): ScanFeature => ({
     ...toFeature(scan),
     // seul un lieu dessiné dans la carte — sélectionné ou gardé affiché — peut masquer son propre marqueur
     ...(scan.id === selectedId || keptIds.includes(scan.id) ? { minDistance: MARKER_CLEARANCE } : {}),

@@ -262,7 +262,8 @@ const isScan = (value: unknown): value is Scan => {
     && (scan.fun === undefined || (typeof scan.mesh === 'string' && scan.fun in FUN_KINDS && scan.survival === undefined))
     && (scan.backed === undefined || (typeof scan.mesh === 'string' && scan.backed in BACKERS
       && scan.survival === undefined && scan.fun === undefined && scan.art === undefined))
-    && (scan.art === undefined || (typeof scan.mesh === 'string' && scan.art in ART_KINDS
+    // une œuvre de rue est un objet relevé de près, ou un lieu filmé à pied (un mur peint) : seulement ses splats
+    && (scan.art === undefined || ((typeof scan.mesh === 'string' || typeof scan.splats === 'string') && scan.art in ART_KINDS
       && scan.survival === undefined && scan.fun === undefined));
 };
 
@@ -343,6 +344,12 @@ export const isBackedScan = (scan: Scan): boolean => scan.backed !== undefined;
 
 /** L'objet est une œuvre d'art de rue, signalée sur son propre calque. */
 export const isArtScan = (scan: Scan): boolean => scan.art !== undefined;
+
+/**
+ * Une œuvre de rue qui n'est pas un objet mais un lieu (un mur peint filmé à pied, sans maillage) : elle se signale
+ * dans le calque Street art, mais se dessine, se décrit et se visite comme un lieu de l'imagerie.
+ */
+export const isArtPlace = (scan: Scan): boolean => isArtScan(scan) && scan.mesh === undefined && scan.splats !== undefined;
 
 /** Clef du nom du calque auquel un objet appartient : c'est ce que sa visionneuse annonce. */
 export const objectLabel = (scan: Scan) =>
