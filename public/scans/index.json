@@ -336,6 +336,32 @@
     }
   },
   {
+    "id": "ecole-du-graffiti",
+    "name": "L’école du graffiti — mur au portrait, Liège",
+    "i18n": {"en": {"name": "The graffiti school — portrait wall, Liège", "note": "A wall of an abandoned site, filmed on foot during an urbex visit and reconstructed in 3D at full 4K resolution. The visit follows the filmed path: move forward and back along it, look around freely."}, "nl": {"name": "De graffitischool — muur met portret, Luik", "note": "Een muur van een verlaten terrein, te voet gefilmd tijdens een urbexbezoek en in 3D gereconstrueerd op volledige 4K-resolutie. Het bezoek volgt het gefilmde pad: vooruit en achteruit langs het pad, vrij rondkijken."}},
+    "x": 733713.1,
+    "y": 646575.4,
+    "splats": "/scans/ecole-du-graffiti.spz",
+    "preview": "/scans/ecole-du-graffiti-apercu.spz",
+    "route": "/scans/ecole-du-graffiti-trajet.json",
+    "fine": true,
+    "art": "street",
+    "note": "Un mur d’un site abandonné, filmé à pied lors d’une visite d’urbex et reconstruit en volume en pleine résolution 4K. La visite suit le trajet filmé : avancer et reculer le long du trajet, regarder librement autour de soi.",
+    "credit": {
+      "author": "HugoStride",
+      "title": "Urbex #90 L'école du graffiti",
+      "url": "https://www.youtube.com/watch?v=hSMXtrNiBRU",
+      "licence": "© HugoStride, avec son accord",
+      "i18n": {"en": {"licence": "© HugoStride, with their permission"}, "nl": {"licence": "© HugoStride, met diens toestemming"}}
+    },
+    "view": {
+      "x": 733710.7,
+      "y": 646574.9,
+      "height": 8,
+      "azimuth": 229
+    }
+  },
+  {
     "id": "fallais",
     "name": "Château de Fallais, Braives",
     "i18n": {"en": {"name": "Fallais Castle, Braives", "note": "A drone flight around the castle and its moat, reconstructed in 3D from the video and aligned with the LiDAR relief."}, "nl": {"name": "Kasteel van Fallais, Braives", "note": "Een dronevlucht rond het kasteel en zijn slotgracht, in 3D gereconstrueerd uit de video en uitgelijnd op het LiDAR-reliëf."}},
