@@ -48,6 +48,49 @@
 .walk-bar-exit svg { width: 18px; height: 18px; stroke-width: 1.8; }
 .walk-bar-exit:hover, .walk-bar-exit:focus-visible, .walk-bar-exit:active { background: rgba(0, 212, 255, 0.18); border-color: var(--accent); outline: none; }
 
+/* Les commandes du clavier, sur un ordinateur : quatre touches en T renversé, au-dessus du bandeau, à droite. Une
+   touche tenue s'allume à la couleur du site. */
+.walk-keys {
+  position: fixed;
+  right: calc(var(--edge) + var(--safe-right));
+  /* au-dessus de la ligne des crédits */
+  bottom: calc(44px + var(--safe-bottom));
+  z-index: 110;
+  display: grid;
+  grid-template-columns: repeat(3, 40px);
+  grid-template-rows: repeat(2, 40px);
+  gap: 6px;
+  pointer-events: none;
+}
+.walk-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 10, 18, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 16px;
+  line-height: 1;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
+}
+.walk-key-up { grid-column: 2; grid-row: 1; }
+.walk-key-left { grid-column: 1; grid-row: 2; }
+.walk-key-down { grid-column: 2; grid-row: 2; }
+.walk-key-right { grid-column: 3; grid-row: 2; }
+.walk-key[data-held='true'] {
+  background: rgba(0, 212, 255, 0.18);
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 0 0 14px rgba(0, 212, 255, 0.35);
+  transform: translateY(1px);
+}
+/* sur un écran étroit, le bandeau prend la largeur : les touches montent au-dessus de lui */
+@media (max-width: 900px) { .walk-keys { bottom: calc(86px + var(--safe-bottom)); } }
+
 /* L'outil armé : le pointeur vise. */
 /* La carte se saisit et se fait glisser : main ouverte au repos, main fermée tant qu'on la tient, relâchée ensuite. */
 .stage canvas { cursor: grab; }

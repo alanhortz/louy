@@ -6,6 +6,7 @@ import { walkPhase, type WalkNotice } from '../../machines/walk.machine.ts';
 import { locale, t } from '../../i18n/index.ts';
 import { useApp, useChild } from '../actors.ts';
 import { useLocalized } from '../localized.ts';
+import { WalkKeys } from './WalkKeys.tsx';
 
 /**
  * Balade au sol : le bandeau du bas dit où l'on en est — désigner un point, y
@@ -62,6 +63,9 @@ export function WalkBar() {
 
   const leaving = phase === 'aiming' ? t('walk.cancel') : t('walk.leave');
   return (
+    <>
+    {/* sur un ordinateur, les commandes du clavier, qui s'allument quand on les tient */}
+    {phase === 'walking' && !touch && !immersive && <WalkKeys />}
     <div className={`walk-bar walk-${phase}`} role="status">
       <div className="walk-bar-text">
         {phase === 'aiming' && <span className="walk-bar-lead">{t('walk.aim')}</span>}
@@ -118,5 +122,6 @@ export function WalkBar() {
         <XMarkIcon aria-hidden="true" />
       </button>
     </div>
+    </>
   );
 }
