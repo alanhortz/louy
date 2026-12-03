@@ -285,6 +285,7 @@ export const en = {
     feed: 'What the drone camera filmed, at this moment of the flight',
   },
   mouse: {
+    close: 'Stop showing the mouse controls',
     label: 'Mouse controls on the map',
     move: 'Left · move',
     rotate: 'Right · rotate, tilt',

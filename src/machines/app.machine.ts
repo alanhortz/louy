@@ -64,6 +64,7 @@ import { cinemaMachine } from './cinema.machine.ts';
 import { locationHeight, nearDevice, type DevicePosition, locationLabel } from '../domain/whereabouts.ts';
 import { WALK_REACH, nearestPlace } from '../domain/walk.ts';
 import { clipViewPose, type ScanClip } from '../domain/clips.ts';
+import { isAcknowledged } from '../services/preferences.ts';
 
 /** Cadrage du film tourné qui remplit le mieux l'écran : debout sur un téléphone tenu droit. */
 const filmFraming = (): FilmFraming =>
@@ -342,6 +343,7 @@ export const appMachine = setup({
             // le rail est le sommaire à toutes les tailles d'écran : un panneau à la fois
             exclusive: true,
             expanded: initialPanels(context),
+            mouseHelp: !isAcknowledged('mouse'),
           }),
         },
         {

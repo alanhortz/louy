@@ -289,6 +289,7 @@ export const fr = {
     feed: 'Ce que la caméra du drone a filmé, à cet instant du vol',
   },
   mouse: {
+    close: 'Ne plus montrer les commandes de la souris',
     label: 'Commandes de la souris sur la carte',
     move: 'Gauche · déplacer',
     rotate: 'Droit · pivoter, incliner',

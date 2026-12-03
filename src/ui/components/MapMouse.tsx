@@ -1,3 +1,4 @@
+import { XMarkIcon } from '@heroicons/react/24/outline';
 import { useSelector } from '@xstate/react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +8,8 @@ import { useApp, useChild } from '../actors.ts';
 /**
  * Les commandes de la souris sur la carte, sur un ordinateur : une souris dans le style des flèches de la balade,
  * chaque zone nommée par son geste (voir MapControls). Une zone s'allume tant qu'on s'en sert : le bouton gauche
- * tenu déplace la carte, le droit (ou Maj et le gauche) la fait pivoter et l'incline, la molette zoome.
+ * tenu déplace la carte, le droit (ou Maj et le gauche) la fait pivoter et l'incline, la molette zoome. Une croix
+ * la referme pour de bon (machine de l'habillage, région `mouseHelp`).
  */
 type Gesture = 'move' | 'rotate' | 'zoom';
 
@@ -28,9 +30,11 @@ export function MapMouse() {
   const touch = useSelector(useApp(), (snapshot) => snapshot.context.support?.touch ?? false);
   const immersive = useSelector(useChild('viewer'), (snapshot) => snapshot.context.immersive);
   const phase = useSelector(useChild('walk'), walkPhase);
+  const chrome = useChild('chrome');
+  const wanted = useSelector(chrome, (snapshot) => snapshot.matches({ mouseHelp: 'shown' }));
   const [held, setHeld] = useState<Gesture | null>(null);
   const [wheel, setWheel] = useState(false);
-  const shown = !touch && !immersive && phase === 'idle';
+  const shown = wanted && !touch && !immersive && phase === 'idle';
 
   useEffect(() => {
     if (!shown) return;
@@ -73,6 +77,15 @@ export function MapMouse() {
           </li>
         ))}
       </ul>
+      <button
+        type="button"
+        className="map-mouse-close"
+        aria-label={t('mouse.close')}
+        title={t('mouse.close')}
+        onClick={() => chrome.send({ type: 'chrome.mouseHelpClosed' })}
+      >
+        <XMarkIcon aria-hidden="true" />
+      </button>
       <div className="map-mouse-body" aria-hidden="true">
         <span className="map-mouse-zone map-mouse-left" data-held={active('move')} />
         <span className="map-mouse-zone map-mouse-right" data-held={active('rotate')} />

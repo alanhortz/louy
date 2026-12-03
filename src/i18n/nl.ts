@@ -285,6 +285,7 @@ export const nl = {
     feed: 'Wat de dronecamera filmde, op dit ogenblik van de vlucht',
   },
   mouse: {
+    close: 'Muisbediening niet meer tonen',
     label: 'Muisbediening op de kaart',
     move: 'Links · verschuiven',
     rotate: 'Rechts · draaien, kantelen',

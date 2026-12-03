@@ -348,3 +348,17 @@ describe('champ de la caméra du drone', () => {
     expect(tour.getSnapshot().matches({ visit: 'idle', sight: 'hidden' } as never)).toBe(true);
   });
 });
+
+describe('aide de la souris', () => {
+  it('se montre, puis se referme pour de bon', () => {
+    const actor = createActor(chromeMachine, { input: { exclusive: true, expanded: [] } }).start();
+    expect(actor.getSnapshot().matches({ mouseHelp: 'shown' })).toBe(true);
+    actor.send({ type: 'chrome.mouseHelpClosed' });
+    expect(actor.getSnapshot().matches({ mouseHelp: 'closed' })).toBe(true);
+  });
+
+  it('reste fermée si le visiteur l’a déjà refermée', () => {
+    const actor = createActor(chromeMachine, { input: { exclusive: true, expanded: [], mouseHelp: false } }).start();
+    expect(actor.getSnapshot().matches({ mouseHelp: 'closed' })).toBe(true);
+  });
+});

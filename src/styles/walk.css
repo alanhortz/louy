@@ -102,6 +102,27 @@
   gap: 10px;
   pointer-events: none;
 }
+/* la croix, en haut à droite de la souris : seul élément qui se clique, le reste laisse passer les gestes vers la carte */
+.map-mouse-close {
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(8, 10, 18, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: var(--text-secondary);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: border-color var(--transition-fast), color var(--transition-fast);
+}
+.map-mouse-close svg { width: 12px; height: 12px; }
+.map-mouse-close:hover, .map-mouse-close:focus-visible { border-color: var(--accent); color: var(--accent); }
 .map-mouse-legend { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; justify-items: end; }
 .map-mouse-gesture {
   display: flex;
