@@ -2,21 +2,25 @@ import { useSelector } from '@xstate/react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { matchRecentSearches, recentKey } from '../../domain/recentSearches.ts';
+import { searchVisits } from '../../domain/scans.ts';
 import { STREET_SOURCE } from '../../domain/streets.ts';
 import { streetSearchStage } from '../../machines/streetSearch.machine.ts';
-import { useChild } from '../actors.ts';
+import { useApp, useChild } from '../actors.ts';
+import { useLocalized } from '../localized.ts';
 
 /** Sites montrés quand la saisie trouve aussi des rues : la liste reste lisible d'un coup d'œil. */
 const SITES_BESIDE_STREETS = 8;
 
 /**
- * Recherche : un seul champ pour les sites touristiques et pour les rues.
- * Choisir un site y emmène la caméra en orbite ; choisir une rue la survole.
+ * Recherche : un seul champ pour les sites touristiques, les rues, et les visites de L'Oûy qu'un mot désigne.
+ * Choisir un site y emmène la caméra en orbite ; choisir une rue la survole ; choisir une visite y fait descendre.
  * Ce que le visiteur a déjà choisi lui est proposé en premier.
  * Chaque liste a sa machine, cette palette ne fait que leur parler à toutes.
  */
 export function SiteSearch() {
   const { t } = useTranslation();
+  const l = useLocalized();
+  const app = useApp();
   const sites = useChild('sites');
   const streetSearch = useChild('streetSearch');
   const recents = useChild('recents');
@@ -27,24 +31,28 @@ export function SiteSearch() {
   const streetStage = useSelector(streetSearch, streetSearchStage);
   const foundStreets = useSelector(streetSearch, (snapshot) => snapshot.context.results);
   const remembered = useSelector(recents, (snapshot) => snapshot.context.list);
+  const places = useSelector(app, (snapshot) => snapshot.context.places);
   const input = useRef<HTMLInputElement>(null);
   const [cursor, setCursor] = useState(0);
 
   const open = stage !== 'closed';
   // les recherches récentes qui répondent à la saisie passent d'abord, et ne se répètent pas plus bas
+  const visits = searchVisits(places, query);
   const recent = matchRecentSearches(remembered, query);
   const isRecent = (kind: 'site' | 'street', id: string) => recent.some((entry) => recentKey(entry) === recentKey({ kind, id }));
   const streets = foundStreets.filter((street) => !isRecent('street', street.id));
   const freshSites = allSites.filter((site) => !isRecent('site', site.id));
   const siteResults = streets.length > 0 || recent.length > 0 ? freshSites.slice(0, SITES_BESIDE_STREETS) : freshSites;
+  // une visite désignée par son nom passe avant tout : c'est exactement ce que le visiteur cherchait
   const options = [
+    ...visits.map(({ scan }) => ({ kind: 'visit' as const, id: scan.id })),
     ...recent.map((entry) => ({ kind: 'recent' as const, id: recentKey(entry) })),
     ...siteResults.map((site) => ({ kind: 'site' as const, id: site.id })),
     ...streets.map((street) => ({ kind: 'street' as const, id: street.id })),
   ];
 
   useEffect(() => { if (open) input.current?.focus(); }, [open]);
-  useEffect(() => setCursor(0), [allSites, foundStreets, query]);
+  useEffect(() => setCursor(0), [allSites, foundStreets, query, places]);
 
   if (!open) return null;
 
@@ -56,7 +64,9 @@ export function SiteSearch() {
     if (!option) return;
     // la liste choisie annonce son choix et se ferme ; les autres sont simplement refermées
     // un choix fait, la saisie a servi : la palette rouvrira sur les recherches récentes
-    if (option.kind === 'recent') {
+    if (option.kind === 'visit') {
+      app.send({ type: 'app.visitRequested', scanId: option.id });
+    } else if (option.kind === 'recent') {
       recents.send({ type: 'recents.picked', key: option.id });
       sites.send({ type: 'sites.queryChanged', query: '' });
       close();
@@ -93,6 +103,7 @@ export function SiteSearch() {
     : !query ? t('search.idle', { total, source: STREET_SOURCE })
     : options.length === 0 && !streetStatus ? t('search.none')
     : [
+      visits.length > 0 ? t('search.visits', { count: visits.length }) : null,
       recent.length > 0 ? t('search.recents', { count: recent.length }) : null,
       freshSites.length > 0 ? t('search.sites', { count: freshSites.length }) : null,
       streetStatus,
@@ -124,6 +135,21 @@ export function SiteSearch() {
           <p className="search-status" role="status">{status}</p>
           <div className="panel-body">
             <ul className="search-results" role="listbox" aria-label={t('search.list')}>
+              {visits.length > 0 && <li className="search-section" role="presentation">{t('search.visitsSection')}</li>}
+              {visits.map(({ scan, term }, at) => (
+                <li key={`visit:${scan.id}`} role="presentation">
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={at === cursor}
+                    className="search-result"
+                    onClick={() => pick({ kind: 'visit', id: scan.id })}
+                  >
+                    <span className="search-result-name">{term}</span>
+                    <span className="search-result-meta">{t('search.visit')} · {l(scan, 'name')}</span>
+                  </button>
+                </li>
+              ))}
               {recent.length > 0 && (
                 <li className="search-section" role="presentation">
                   {t('search.recent')}
@@ -137,7 +163,7 @@ export function SiteSearch() {
                   <button
                     type="button"
                     role="option"
-                    aria-selected={at === cursor}
+                    aria-selected={visits.length + at === cursor}
                     className="search-result"
                     onClick={() => pick({ kind: 'recent', id: recentKey(entry) })}
                   >
@@ -152,7 +178,7 @@ export function SiteSearch() {
                   <button
                     type="button"
                     role="option"
-                    aria-selected={recent.length + at === cursor}
+                    aria-selected={visits.length + recent.length + at === cursor}
                     className="search-result"
                     onClick={() => pick({ kind: 'site', id: site.id })}
                   >
@@ -167,7 +193,7 @@ export function SiteSearch() {
                   <button
                     type="button"
                     role="option"
-                    aria-selected={recent.length + siteResults.length + at === cursor}
+                    aria-selected={visits.length + recent.length + siteResults.length + at === cursor}
                     className="search-result"
                     onClick={() => pick({ kind: 'street', id: street.id })}
                   >

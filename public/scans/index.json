@@ -337,6 +337,7 @@
   },
   {
     "id": "ecole-du-graffiti",
+    "search": ["Charles Michel"],
     "name": "L’école du graffiti — mur au portrait, Liège",
     "i18n": {"en": {"name": "The graffiti school — portrait wall, Liège", "note": "A wall of an abandoned site, filmed on foot during an urbex visit and reconstructed in 3D at full 4K resolution. The visit follows the filmed path: move forward and back along it, look around freely."}, "nl": {"name": "De graffitischool — muur met portret, Luik", "note": "Een muur van een verlaten terrein, te voet gefilmd tijdens een urbexbezoek en in 3D gereconstrueerd op volledige 4K-resolutie. Het bezoek volgt het gefilmde pad: vooruit en achteruit langs het pad, vrij rondkijken."}},
     "x": 733713.1,

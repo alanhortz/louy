@@ -16,7 +16,7 @@
 import { assign, fromCallback, raise, sendTo, setup, type ActorRefFrom, type SnapshotFrom, enqueueActions } from 'xstate';
 import { PROJECT } from '../config/project.ts';
 import { QUALITY_PROFILES } from '../domain/quality.ts';
-import { fitFlyover, isArtPlace, isPlacedObject, scanFlyover, type Scan, scansWorthPreloading } from '../domain/scans.ts';
+import { fitFlyover, isArtPlace, isPlacedObject, scanFlyover, type Scan, scansWorthPreloading, walkStart } from '../domain/scans.ts';
 import { resolveScene } from '../domain/scene.ts';
 import { periodPatch } from '../domain/period.ts';
 import { timelineSteps, timelineTint, type FilmFraming } from '../domain/timeline.ts';
@@ -87,6 +87,8 @@ export type AppEvent =
   | { type: 'app.coordinatesRequested' }
   /** Aller voir une séquence filmée, replacée dans son lieu. */
   | { type: 'app.clipRequested'; clip: ScanClip }
+  /** Une visite choisie dans la recherche : on descend dans ce lieu, à son point de départ. */
+  | { type: 'app.visitRequested'; scanId: string }
   | SceneEmitted
   | ViewerEmitted
   | PlacesEmitted
@@ -1085,6 +1087,19 @@ export const appMachine = setup({
               },
             })),
           ],
+        },
+
+        // comme un lien de balade : le lieu, à son point de départ et dans son cap d'arrivée ; la recherche se referme
+        'app.visitRequested': {
+          actions: enqueueActions(({ context, event, enqueue }) => {
+            const scan = context.places.find((place) => place.id === event.scanId);
+            enqueue.sendTo('sites', { type: 'sites.queryChanged', query: '' });
+            enqueue.sendTo('sites', { type: 'sites.closed' });
+            enqueue.sendTo('streetSearch', { type: 'streetSearch.closed' });
+            if (!scan) return;
+            const start = walkStart(scan);
+            enqueue.sendTo('walk', { type: 'walk.placed', scan, x: start.x, y: start.y, azimuth: start.azimuth });
+          }),
         },
 
         'app.homeRequested': {

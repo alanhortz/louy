@@ -83,6 +83,11 @@ export interface Scan {
    * d'altitude, un pas de 6 cm, qui découpe un objet en tranches horizontales).
    */
   fine?: boolean;
+  /**
+   * Ce que l'on peut taper dans la recherche pour trouver ce lieu et y descendre en visite (le sujet d'une fresque,
+   * un surnom…), quand son nom ne le dit pas.
+   */
+  search?: string[];
   /** Le même relevé en haute définition, quand il existe : c'est le réglage de l'application qui choisit. */
   hd?: { splats: string; more?: string[] };
   /**
@@ -239,6 +244,9 @@ const isScan = (value: unknown): value is Scan => {
     // le trajet d'une visite à pied : une adresse du site, comme les fichiers du lieu
     && (scan.route === undefined || (typeof scan.splats === 'string' && typeof scan.route === 'string' && /^\/(?!\/)/.test(scan.route)))
     && (scan.fine === undefined || (typeof scan.splats === 'string' && typeof scan.fine === 'boolean'))
+    // des mots qui mènent à une visite : il faut un lieu dessiné dans la carte
+    && (scan.search === undefined || (typeof scan.splats === 'string' && Array.isArray(scan.search) && scan.search.length > 0
+      && scan.search.every((term) => typeof term === 'string' && term.trim().length > 0)))
     && (scan.orthophoto === undefined || (typeof scan.splats === 'string' && typeof scan.orthophoto === 'boolean'))
     && (scan.hd === undefined || (typeof scan.splats === 'string' && typeof scan.hd?.splats === 'string' && /^\/(?!\/)/.test(scan.hd.splats) && isSiteList(scan.hd.more)))
     && (scan.more === undefined || (typeof scan.splats === 'string' && isSiteList(scan.more)))
@@ -376,6 +384,25 @@ export function fitFlyover(scans: readonly Scan[]) {
  * Lecture tolérante du manifeste : toute entrée incomplète est écartée, ainsi que celles qui sont
  * mises de côté (`disabled`) — un relevé retiré le temps d'être refait, sans perdre sa description.
  */
+/** Minuscules sans accents : la recherche ne tient compte ni des unes ni des autres. */
+const foldTerm = (text: string): string => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+
+/** Une visite trouvée par la recherche, et les mots qui l'ont trouvée (ce que le visiteur cherchait). */
+export interface VisitMatch { scan: Scan; term: string }
+
+/**
+ * Les visites que la saisie désigne : chacun de ses mots doit se trouver dans l'un des mots de recherche d'un lieu.
+ * Rien tant que la saisie est trop courte pour désigner quoi que ce soit.
+ */
+export const searchVisits = (scans: readonly Scan[], input: string): VisitMatch[] => {
+  const words = foldTerm(input).split(/\s+/).filter(Boolean);
+  if (words.join('').length < 3) return [];
+  return scans.flatMap((scan) => {
+    const term = scan.search?.find((candidate) => words.every((word) => foldTerm(candidate).includes(word)));
+    return term ? [{ scan, term }] : [];
+  });
+};
+
 export const parseScans = (manifest: unknown): Scan[] =>
   Array.isArray(manifest) ? manifest.filter((entry) => (entry as { disabled?: unknown } | null)?.disabled !== true).filter(isScan) : [];
 
