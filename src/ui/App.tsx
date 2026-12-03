@@ -12,6 +12,7 @@ import { SettingsPanel } from './components/SettingsPanel.tsx';
 import { TourBar } from './components/TourBar.tsx';
 import { TourFeed } from './components/TourFeed.tsx';
 import { WalkBar } from './components/WalkBar.tsx';
+import { MapMouse } from './components/MapMouse.tsx';
 import { Cinema } from './components/Cinema.tsx';
 import { Brand } from './components/Brand.tsx';
 import { CameraPanel } from './components/CameraPanel.tsx';
@@ -68,6 +69,7 @@ export function App() {
       <StatusChips />
       <Rail />
       <WalkBar />
+      <MapMouse />
       <TourBar />
       <TourFeed />
       <div className="stacks">

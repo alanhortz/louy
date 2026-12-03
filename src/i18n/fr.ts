@@ -288,6 +288,12 @@ export const fr = {
     leaveHint: 'Quitter la visite et revenir à la carte',
     feed: 'Ce que la caméra du drone a filmé, à cet instant du vol',
   },
+  mouse: {
+    label: 'Commandes de la souris sur la carte',
+    move: 'Gauche · déplacer',
+    rotate: 'Droit · pivoter, incliner',
+    zoom: 'Molette · zoomer',
+  },
   walk: {
     cancel: 'Annuler',
     leave: 'Quitter la balade',

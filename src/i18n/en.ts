@@ -284,6 +284,12 @@ export const en = {
     leaveHint: 'Leave the tour and go back to the map',
     feed: 'What the drone camera filmed, at this moment of the flight',
   },
+  mouse: {
+    label: 'Mouse controls on the map',
+    move: 'Left · move',
+    rotate: 'Right · rotate, tilt',
+    zoom: 'Wheel · zoom',
+  },
   walk: {
     cancel: 'Cancel',
     leave: 'Leave the walk',

@@ -284,6 +284,12 @@ export const nl = {
     leaveHint: 'De rondleiding verlaten en terug naar de kaart',
     feed: 'Wat de dronecamera filmde, op dit ogenblik van de vlucht',
   },
+  mouse: {
+    label: 'Muisbediening op de kaart',
+    move: 'Links · verschuiven',
+    rotate: 'Rechts · draaien, kantelen',
+    zoom: 'Wieltje · zoomen',
+  },
   walk: {
     cancel: 'Annuleren',
     leave: 'De wandeling verlaten',

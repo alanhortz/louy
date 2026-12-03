@@ -91,6 +91,61 @@
 /* sur un écran étroit, le bandeau prend la largeur : les touches montent au-dessus de lui */
 @media (max-width: 900px) { .walk-keys { bottom: calc(86px + var(--safe-bottom)); } }
 
+/* Sur la carte, sur un ordinateur : la souris et ses trois gestes, dans le même verre que les flèches de la balade. */
+.map-mouse {
+  position: fixed;
+  right: calc(var(--edge) + var(--safe-right));
+  bottom: calc(44px + var(--safe-bottom));
+  z-index: 110;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+.map-mouse-legend { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; justify-items: end; }
+.map-mouse-gesture {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px;
+  background: rgba(8, 10, 18, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.map-mouse-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.3); transition: background var(--transition-fast), box-shadow var(--transition-fast); }
+.map-mouse-body {
+  position: relative;
+  width: 44px;
+  height: 66px;
+  background: rgba(8, 10, 18, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 22px 22px 24px 24px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  overflow: hidden;
+}
+/* les deux boutons, séparés par une couture ; la molette posée sur la couture */
+.map-mouse-zone { position: absolute; transition: background var(--transition-fast), box-shadow var(--transition-fast); }
+.map-mouse-left, .map-mouse-right { top: 0; height: 27px; width: 50%; border-bottom: 1px solid rgba(255, 255, 255, 0.18); }
+.map-mouse-left { left: 0; border-right: 1px solid rgba(255, 255, 255, 0.18); }
+.map-mouse-right { right: 0; }
+.map-mouse-wheel { top: 8px; left: 50%; width: 6px; height: 13px; margin-left: -3px; border-radius: 3px; background: rgba(255, 255, 255, 0.35); }
+.map-mouse-zone[data-held='true'] { background: rgba(0, 212, 255, 0.3); box-shadow: inset 0 0 10px rgba(0, 212, 255, 0.45); }
+.map-mouse-wheel[data-held='true'] { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.map-mouse-gesture[data-held='true'] { background: rgba(0, 212, 255, 0.18); border-color: var(--accent); color: var(--accent); box-shadow: 0 0 14px rgba(0, 212, 255, 0.35); }
+.map-mouse-gesture[data-held='true'] .map-mouse-dot { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+/* une fiche d'objet ou la visite d'un vol couvre la carte : la souris ne la commande plus */
+body:has(.object-viewer, .tour-bar) .map-mouse { display: none; }
+@media (max-width: 900px) { .map-mouse { display: none; } }
+
 /* L'outil armé : le pointeur vise. */
 /* La carte se saisit et se fait glisser : main ouverte au repos, main fermée tant qu'on la tient, relâchée ensuite. */
 .stage canvas { cursor: grab; }
