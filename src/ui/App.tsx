@@ -13,6 +13,7 @@ import { TourBar } from './components/TourBar.tsx';
 import { TourFeed } from './components/TourFeed.tsx';
 import { WalkBar } from './components/WalkBar.tsx';
 import { MapMouse } from './components/MapMouse.tsx';
+import { LoadingBar } from './components/LoadingBar.tsx';
 import { Cinema } from './components/Cinema.tsx';
 import { Brand } from './components/Brand.tsx';
 import { CameraPanel } from './components/CameraPanel.tsx';
@@ -63,6 +64,7 @@ export function App() {
   return (
     <>
       <Stage />
+      <LoadingBar />
       <Brand />
       <TopActions />
       <Indicator />
