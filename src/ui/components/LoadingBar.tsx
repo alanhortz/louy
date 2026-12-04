@@ -2,27 +2,33 @@ import { useSelector } from '@xstate/react';
 import { walkPhase } from '../../machines/walk.machine.ts';
 import { useChild } from '../actors.ts';
 
+/** Part du téléchargement dans la barre : le reste est la construction du lieu (son apparition). */
+const DOWNLOAD_SHARE = 0.8;
+
+/** L'avancement d'un lieu, de 0 à 1 : son fichier qui arrive, puis le lieu qui se construit. */
+export const placeProgress = (build: { phase: 'loading' | 'building'; fraction: number }): number =>
+  build.phase === 'loading' ? build.fraction * DOWNLOAD_SHARE : DOWNLOAD_SHARE + build.fraction * (1 - DOWNLOAD_SHARE);
+
 /**
- * Une barre fine, tout en haut de l'écran, tant que quelque chose arrive : les tuiles du relief, les splats d'un lieu,
- * l'arrivée dans une visite. Elle se remplit quand on connaît l'avancement (les splats d'un lieu), sinon un reflet
- * ambré la parcourt. Elle reste visible pendant une visite, où le reste de l'interface s'efface.
+ * Pendant une visite, une barre fine tout en haut de l'écran : l'avancement du lieu dans lequel on entre — son
+ * fichier qui arrive, puis le lieu qui se construit. Pleine pendant l'arrivée si le lieu est déjà là.
  */
 export function LoadingBar() {
-  const relief = useSelector(useChild('activity'), (snapshot) => snapshot.value === 'loading');
-  const scan = useSelector(useChild('viewer'), (snapshot) => snapshot.context.scanBuild?.fraction ?? null);
-  const arriving = useSelector(useChild('walk'), (snapshot) => walkPhase(snapshot) === 'arriving');
-  const active = relief || scan !== null || arriving;
+  const build = useSelector(useChild('viewer'), (snapshot) => snapshot.context.scanBuild);
+  const phase = useSelector(useChild('walk'), walkPhase);
+  const inVisit = phase === 'arriving' || phase === 'walking';
+  const active = inVisit && (build !== null || phase === 'arriving');
+  const progress = build ? placeProgress(build) : 1;
   return (
     <div
       className="loading-bar"
       data-active={active}
-      data-mode={scan !== null ? 'progress' : 'sweep'}
-      style={{ '--progress': scan ?? 0 } as React.CSSProperties}
+      style={{ '--progress': progress } as React.CSSProperties}
       role="progressbar"
       aria-hidden={!active}
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-valuenow={scan !== null ? Math.round(scan * 100) : undefined}
+      aria-valuenow={Math.round(progress * 100)}
     >
       <span className="loading-bar-fill" />
     </div>

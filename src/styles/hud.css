@@ -362,8 +362,7 @@ button.chip { pointer-events: auto; cursor: pointer; }
   transition: width var(--transition-smooth);
 }
 
-/* La barre de chargement, tout en haut : ambre, en dégradé, avec un reflet qui la parcourt. Remplie quand on connaît
-   l'avancement (les splats d'un lieu), parcourue d'un reflet sinon (le relief, l'arrivée dans une visite). */
+/* La barre de progression d'une visite, tout en haut : ambre, en dégradé, son bout brille ; un reflet la parcourt. */
 .loading-bar {
   --amber-1: #ff8a00;
   --amber-2: #ffb300;
@@ -376,6 +375,7 @@ button.chip { pointer-events: auto; cursor: pointer; }
   height: 3px;
   pointer-events: none;
   overflow: hidden;
+  background: rgba(255, 179, 0, 0.12);
   opacity: 0;
   transition: opacity 0.45s ease;
 }
@@ -383,24 +383,25 @@ button.chip { pointer-events: auto; cursor: pointer; }
 .loading-bar-fill {
   position: absolute;
   inset: 0 auto 0 0;
-  width: 100%;
-  background: linear-gradient(90deg, rgba(255, 138, 0, 0) 0%, var(--amber-1) 18%, var(--amber-2) 55%, var(--amber-3) 82%, #fff4d1 100%);
-  box-shadow: 0 0 10px rgba(255, 179, 0, 0.75), 0 0 2px rgba(255, 224, 138, 0.9);
-}
-/* avancement connu : la barre se remplit, son bout brille */
-.loading-bar[data-mode='progress'] .loading-bar-fill {
   width: calc(var(--progress) * 100%);
+  overflow: hidden;
+  background: linear-gradient(90deg, var(--amber-1) 0%, var(--amber-2) 60%, var(--amber-3) 92%, #fff4d1 100%);
+  box-shadow: 0 0 10px rgba(255, 179, 0, 0.75), 0 0 2px rgba(255, 224, 138, 0.9);
   transition: width 0.25s ease-out;
 }
-/* avancement inconnu : un trait ambré glisse de gauche à droite, sans fin */
-.loading-bar[data-mode='sweep'] .loading-bar-fill {
-  width: 38%;
-  animation: loading-sweep 1.25s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+/* un reflet clair glisse le long de la partie remplie */
+.loading-bar-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 250, 230, 0.85), rgba(255, 255, 255, 0));
+  animation: loading-sheen 1.4s ease-in-out infinite;
 }
-@keyframes loading-sweep {
+@keyframes loading-sheen {
   from { transform: translateX(-100%); }
-  to { transform: translateX(265%); }
+  to { transform: translateX(260%); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .loading-bar[data-mode='sweep'] .loading-bar-fill { animation: none; width: 100%; opacity: 0.7; }
+  .loading-bar-fill::after { animation: none; display: none; }
 }
