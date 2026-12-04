@@ -380,6 +380,11 @@
     "splats": "/scans/ecole-du-graffiti-visage.spz",
     "preview": "/scans/ecole-du-graffiti-visage-apercu.spz",
     "route": "/scans/ecole-du-graffiti-visage-trajet.json",
+    "walk": {
+      "x": 733751,
+      "y": 646562,
+      "azimuth": 57
+    },
     "fine": true,
     "art": "street",
     "note": "Une pièce du troisième niveau d’un bâtiment abandonné, filmée à pied lors d’une visite d’urbex et reconstruite en volume en pleine résolution 4K : un visage turquoise au cercle jaune, appuyé devant les fenêtres sur la cour. La visite suit le trajet filmé : avancer et reculer le long du trajet, regarder librement autour de soi.",

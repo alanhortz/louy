@@ -655,9 +655,11 @@ export class SceneEngine {
     // le regard du clic rencontre le sol du lieu lui-même ; à défaut, on se pose au plus près du point annoncé
     const start = ground && ((ray && castGround(ground, ray.origin, ray.direction, 20000)) ?? nearestStand(ground, worldX, worldZ));
     if (!ground || !start) return this.#listeners.onWalkFailed();
-    // sur un trajet : au point le plus proche de celui que le regard a désigné, sinon à son début, dans le regard de la caméra filmée
-    const s = route && (ray ? nearestOnRoute(route, start.x, start.z) : 0);
-    const look = route && routeAt(route, s ?? 0).look;
+    // sur un trajet : au point le plus proche de celui que le regard a désigné ; sinon, si le lieu fixe son départ (cap
+    // compris), au point du trajet le plus proche de ce départ, dans ce cap ; à défaut, au début, dans le regard filmé
+    const depart = !ray && request.azimuth !== undefined;
+    const s = route && (ray ? nearestOnRoute(route, start.x, start.z) : depart ? nearestOnRoute(route, worldX, worldZ) : 0);
+    const look = route && !depart && routeAt(route, s ?? 0).look;
     this.#endOrbit();
     this.#controls.enabled = false;
     this.#camera.fov = WALK_FOV;
