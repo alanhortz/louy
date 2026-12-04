@@ -380,7 +380,7 @@ describe('calque « Street art »', () => {
   it('classe en art de rue les œuvres publiées de Namur', () => {
     const published = parseScans(JSON.parse(readFileSync(new URL('../public/scans/index.json', import.meta.url), 'utf8')));
     expect(published.filter((scan) => scan.art === 'street').map((scan) => scan.id).sort())
-      .toEqual(['detail-facade-namur', 'ecole-du-graffiti', 'lettres-namur', 'mur-peint-namur', 'poteau-autocollants-saint-aubain']);
+      .toEqual(['detail-facade-namur', 'ecole-du-graffiti', 'ecole-du-graffiti-visage', 'lettres-namur', 'mur-peint-namur', 'poteau-autocollants-saint-aubain']);
   });
 
   it('signale un mur peint dans le calque Street art, et non dans l’imagerie qui le dessine', async () => {

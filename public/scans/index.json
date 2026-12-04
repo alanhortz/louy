@@ -363,6 +363,48 @@
     }
   },
   {
+    "id": "ecole-du-graffiti-visage",
+    "name": "L’école du graffiti — le visage turquoise, Liège",
+    "i18n": {
+      "en": {
+        "name": "The graffiti school — the turquoise face, Liège",
+        "note": "A room on the third level of an abandoned building, filmed on foot during an urbex visit and reconstructed in 3D at full 4K resolution: a turquoise face with a yellow circle, leaning against the windows on the courtyard. The visit follows the filmed path: move forward and back along it, look around freely."
+      },
+      "nl": {
+        "name": "De graffitischool — het turquoise gezicht, Luik",
+        "note": "Een kamer op de derde verdieping van een verlaten gebouw, te voet gefilmd tijdens een urbexbezoek en in 3D gereconstrueerd op volledige 4K-resolutie: een turquoise gezicht met een gele cirkel, tegen de ramen aan de binnenplaats. Het bezoek volgt het gefilmde pad: vooruit en achteruit langs het pad, vrij rondkijken."
+      }
+    },
+    "x": 733750.4,
+    "y": 646565.4,
+    "splats": "/scans/ecole-du-graffiti-visage.spz",
+    "preview": "/scans/ecole-du-graffiti-visage-apercu.spz",
+    "route": "/scans/ecole-du-graffiti-visage-trajet.json",
+    "fine": true,
+    "art": "street",
+    "note": "Une pièce du troisième niveau d’un bâtiment abandonné, filmée à pied lors d’une visite d’urbex et reconstruite en volume en pleine résolution 4K : un visage turquoise au cercle jaune, appuyé devant les fenêtres sur la cour. La visite suit le trajet filmé : avancer et reculer le long du trajet, regarder librement autour de soi.",
+    "credit": {
+      "author": "HugoStride",
+      "title": "Urbex #90 L'école du graffiti",
+      "url": "https://www.youtube.com/watch?v=hSMXtrNiBRU",
+      "licence": "© HugoStride, avec son accord",
+      "i18n": {
+        "en": {
+          "licence": "© HugoStride, with their permission"
+        },
+        "nl": {
+          "licence": "© HugoStride, met diens toestemming"
+        }
+      }
+    },
+    "view": {
+      "x": 733764.1,
+      "y": 646552.3,
+      "height": 14,
+      "azimuth": 315
+    }
+  },
+  {
     "id": "fallais",
     "name": "Château de Fallais, Braives",
     "i18n": {"en": {"name": "Fallais Castle, Braives", "note": "A drone flight around the castle and its moat, reconstructed in 3D from the video and aligned with the LiDAR relief."}, "nl": {"name": "Kasteel van Fallais, Braives", "note": "Een dronevlucht rond het kasteel en zijn slotgracht, in 3D gereconstrueerd uit de video en uitgelijnd op het LiDAR-reliëf."}},
