@@ -410,6 +410,47 @@
     }
   },
   {
+    "id": "ecole-du-graffiti-drone",
+    "name": "L’école du graffiti — vue de drone, Liège",
+    "i18n": {
+      "en": {
+        "name": "The graffiti school — drone view, Liège",
+        "note": "The abandoned site seen from the sky: the drone shots of an urbex visit, reconstructed in 3D from the 4K video and aligned with the LiDAR relief."
+      },
+      "nl": {
+        "name": "De graffitischool — dronebeeld, Luik",
+        "note": "Het verlaten terrein vanuit de lucht: de dronebeelden van een urbexbezoek, in 3D gereconstrueerd uit de 4K-video en uitgelijnd op het LiDAR-reliëf."
+      }
+    },
+    "x": 733753.1,
+    "y": 646565.6,
+    "splats": "/scans/ecole-du-graffiti-drone.spz",
+    "preview": "/scans/ecole-du-graffiti-drone-apercu.spz",
+    "light": "/scans/ecole-du-graffiti-drone-leger.spz",
+    "art": "street",
+    "note": "Le site abandonné vu du ciel : les plans de drone d’une visite d’urbex, reconstruits en volume depuis la vidéo 4K et calés sur le relief LiDAR.",
+    "credit": {
+      "author": "HugoStride",
+      "title": "Urbex #90 L'école du graffiti",
+      "url": "https://www.youtube.com/watch?v=hSMXtrNiBRU",
+      "licence": "© HugoStride, avec son accord",
+      "i18n": {
+        "en": {
+          "licence": "© HugoStride, with their permission"
+        },
+        "nl": {
+          "licence": "© HugoStride, met diens toestemming"
+        }
+      }
+    },
+    "view": {
+      "x": 733753.6,
+      "y": 646565.2,
+      "height": 100,
+      "azimuth": 252
+    }
+  },
+  {
     "id": "fallais",
     "name": "Château de Fallais, Braives",
     "i18n": {"en": {"name": "Fallais Castle, Braives", "note": "A drone flight around the castle and its moat, reconstructed in 3D from the video and aligned with the LiDAR relief."}, "nl": {"name": "Kasteel van Fallais, Braives", "note": "Een dronevlucht rond het kasteel en zijn slotgracht, in 3D gereconstrueerd uit de video en uitgelijnd op het LiDAR-reliëf."}},
