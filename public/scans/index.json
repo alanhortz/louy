@@ -377,6 +377,7 @@
     },
     "x": 733750.4,
     "y": 646565.4,
+    "altitude": 150.7,
     "splats": "/scans/ecole-du-graffiti-visage.spz",
     "preview": "/scans/ecole-du-graffiti-visage-apercu.spz",
     "route": "/scans/ecole-du-graffiti-visage-trajet.json",

@@ -111,6 +111,11 @@ export interface Scan {
    */
   marker?: { x: number; y: number };
   /**
+   * Altitude du sol de l'objet, en mètres, quand il n'est pas sur le relief : une pièce filmée à un étage. Son
+   * marqueur est posé à cette hauteur, et non sur le relief LiDAR, qui en donne le toit.
+   */
+  altitude?: number;
+  /**
    * Finesses plus grossières d'un tracé : chacune remplace la précédente quand la vue s'éloigne
    * au-delà de `beyond` mètres, pour que le tracé reste lisible de loin.
    */

@@ -52,8 +52,11 @@ export const OBJECT_LAYERS: readonly string[] = [OBJECTS_LAYER, SURVIVAL_LAYER, 
  */
 const MARKER_CLEARANCE = 1200;
 
-const toFeature = (scan: Scan): ScanFeature =>
-  ({ id: scan.id, x: scan.marker?.x ?? scan.x, y: scan.marker?.y ?? scan.y, label: localized(scan, 'name', currentLanguage()), rank: 1 });
+// un objet à un étage porte son altitude : son marqueur est posé à sa hauteur, sinon sur le relief
+const toFeature = (scan: Scan): ScanFeature => ({
+  id: scan.id, x: scan.marker?.x ?? scan.x, y: scan.marker?.y ?? scan.y, label: localized(scan, 'name', currentLanguage()), rank: 1,
+  ...(scan.altitude !== undefined ? { altitude: scan.altitude } : {}),
+});
 
 export const aerialLayer: SelectionLayerSpec<Scan> = {
   name: AERIAL_LAYER,

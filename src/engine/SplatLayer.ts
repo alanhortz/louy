@@ -14,7 +14,10 @@
 
 import { dyno, SparkRenderer, SplatEdit, SplatEditRgbaBlendMode, SplatEditSdf, SplatEditSdfType, SplatMesh } from '@sparkjsdev/spark';
 import { Scene as ThreeScene, Vector3, type PerspectiveCamera, type WebGLRenderer } from 'three';
+import { createActor, fromPromise, type Actor } from 'xstate';
 import { nearestFirst, type Scan } from '../domain/scans.ts';
+import { covers, footprint, interior, isAerialView, isGroundObject, isSheltered, OPAQUE, type Footprint } from '../domain/subtraction.ts';
+import { carveMachine, subtractionMachine, type CarveParams } from '../machines/subtraction.machine.ts';
 import * as T from '../domain/tiling.ts';
 import { buildGround, buildRoute, type WalkGround, type WalkRoute } from '../domain/walk.ts';
 
@@ -36,6 +39,8 @@ const STROKE_CUT = 1.6;
 const LANDING_HEIGHT = 6000;
 /** L'avancement est annoncé par pas de 5 % : assez pour le lire, sans noyer le journal. */
 const PROGRESS_STEPS = 20;
+/** Déplacement de la caméra, en mètres, au-delà duquel on le signale aux objets au sol. */
+const CAMERA_STEP = 0.25;
 /** Fichiers complets téléchargés et décodés en même temps. */
 const ARRIVING_AT_ONCE = 2;
 
@@ -77,6 +82,15 @@ export class SplatLayer {
   #queue: Scan[] = [];
   readonly #arriving = new Set<string>();
   #focus = { x: 0, y: 0 };
+  /**
+   * Les vues aériennes s'effacent sous les objets au sol affichés avec elles (voir domain/subtraction.ts) : la
+   * machine dit quand ; le calque lit les volumes et éteint ou rallume les splats.
+   */
+  readonly #subtraction: Actor<typeof subtractionMachine>;
+  /** Dernière position de la caméra annoncée à la machine : on ne l'annonce de nouveau qu'une fois déplacée. */
+  readonly #cameraSent = new Vector3(Number.NaN, Number.NaN, Number.NaN);
+  /** Opacités d'origine d'un fichier de vue aérienne, et ses splats éteints par chaque objet au sol. */
+  readonly #carved = new WeakMap<SplatMesh, { alphas: Uint8Array; byObject: Map<string, Uint32Array> }>();
   readonly #onDirty: () => void;
   readonly #onProgress: (progress: ScanProgress) => void;
 
@@ -87,6 +101,21 @@ export class SplatLayer {
     this.#spark = new SparkRenderer({ renderer, onDirty });
     this.#scene.add(this.#spark);
     this.#onDirty = onDirty;
+    this.#subtraction = createActor(subtractionMachine.provide({
+      actors: {
+        carve: carveMachine.provide({
+          actions: {
+            subtract: (_, params: CarveParams) => this.#subtract(params),
+            restore: (_, params: CarveParams) => this.#restore(params),
+            hideObject: (_, params: CarveParams) => this.#showObject(params.object, false),
+            showObject: (_, params: CarveParams) => this.#showObject(params.object, true),
+          },
+          actors: {
+            judge: fromPromise<Footprint | null, CarveParams>(async ({ input }) => this.#judge(input)),
+          },
+        }),
+      },
+    })).start();
   }
 
   /**
@@ -96,14 +125,16 @@ export class SplatLayer {
   setScans(scans: readonly Scan[], focus?: { x: number; y: number }): void {
     if (focus) this.#focus = focus;
     const wanted = new Map(scans.map((scan) => [scan.id, scan]));
+    const before = this.#scans;
     this.#scans = wanted;
     for (const [id, url] of this.#urls) {
       // même relevé, même fichier : rien à faire ; un autre fichier (une autre définition) le remplace
-      if (wanted.get(id)?.splats !== url) this.#drop(id);
+      if (wanted.get(id)?.splats !== url) this.#drop(id, before.get(id));
     }
     for (const scan of scans) {
       if (this.#urls.has(scan.id) || !scan.splats) continue;
       this.#urls.set(scan.id, scan.splats);
+      if (isGroundObject(scan)) this.#subtraction.send({ type: 'object.wanted', object: scan.id });
       this.#onProgress({ id: scan.id, phase: 'loading', fraction: 0 });
       // un tracé n'attend pas son tour : il est léger, et c'est lui qui situe le reste
       if (scan.trace) { this.#open(scan); continue; }
@@ -114,7 +145,9 @@ export class SplatLayer {
   }
 
   /** Retire un relevé : son fichier, son aperçu, ses finesses, et sa place dans la file. */
-  #drop(id: string): void {
+  #drop(id: string, scan?: Scan): void {
+    if (scan && isGroundObject(scan)) this.#subtraction.send({ type: 'object.dropped', object: id });
+    if (scan && isAerialView(scan)) this.#subtraction.send({ type: 'view.hidden', view: id });
     this.#urls.delete(id);
     this.#queue = this.#queue.filter((scan) => scan.id !== id);
     this.#arriving.delete(id);
@@ -192,6 +225,8 @@ export class SplatLayer {
     } else {
       this.#build(scan.id, mesh, scan.trace === true);
     }
+    if (isGroundObject(scan)) this.#subtraction.send({ type: 'object.loaded', object: scan.id, volume: this.#volume(mesh) });
+    if (isAerialView(scan)) this.#subtraction.send({ type: 'view.shown', view: scan.id });
     this.#extend(scan, 0);
     this.#pump();
   }
@@ -219,7 +254,14 @@ export class SplatLayer {
 
   /** L'aperçu d'un relevé : demandé tout de suite, hors file — il est là pour qu'on n'attende pas. */
   #openPreview(scan: Scan, url: string): void {
-    const mesh = new SplatMesh({ url, onLoad: (loaded) => this.#build(scan.id, loaded, false, 'preview') });
+    const mesh = new SplatMesh({
+      url,
+      onLoad: (loaded) => {
+        this.#build(scan.id, loaded, false, 'preview');
+        // l'aperçu d'une vue aérienne s'efface lui aussi sous les objets au sol
+        if (this.#previews.get(scan.id) === loaded && isAerialView(scan)) this.#subtraction.send({ type: 'view.shown', view: scan.id });
+      },
+    });
     mesh.position.set(scan.x - T.ORIGIN.x, 0, -(scan.y - T.ORIGIN.y));
     this.#sceneOf(scan).add(mesh);
     this.#previews.set(scan.id, mesh);
@@ -279,6 +321,89 @@ export class SplatLayer {
       this.#onDirty();
     };
     this.#onDirty();
+  }
+
+  /** Éteint, dans les fichiers des vues aériennes, les splats qui tombent dans le volume de l'objet au sol. */
+  #subtract({ object, volume, views }: CarveParams): void {
+    if (!volume) return;
+    for (const mesh of views.flatMap((view) => this.#viewMeshes(view))) {
+      const array = mesh.packedSplats?.packedArray;
+      if (!array) continue;
+      const carved = this.#carved.get(mesh) ?? { alphas: alphasOf(array, mesh.packedSplats!.numSplats), byObject: new Map() };
+      this.#carved.set(mesh, carved);
+      const hidden: number[] = [];
+      const { x, y, z } = mesh.position;
+      // la tache d'un splat s'étend à deux écarts-types de son centre, le long de son plus grand axe
+      mesh.forEachSplat((index, center, scales) => {
+        if (covers(volume, center.x + x, center.y + y, center.z + z, 2 * Math.max(scales.x, scales.y, scales.z))) hidden.push(index);
+      });
+      carved.byObject.set(object, Uint32Array.from(hidden));
+      this.#applyCarving(mesh);
+    }
+  }
+
+  /** Rallume les splats que l'objet au sol avait éteints ; ceux qu'un autre objet éteint le restent. */
+  #restore({ object, views }: CarveParams): void {
+    for (const mesh of views.flatMap((view) => this.#viewMeshes(view))) {
+      const carved = this.#carved.get(mesh);
+      if (!carved?.byObject.delete(object)) continue;
+      this.#applyCarving(mesh);
+    }
+  }
+
+  /** Remet les opacités d'origine d'un fichier, puis éteint les splats que les objets au sol couvrent encore. */
+  #applyCarving(mesh: SplatMesh): void {
+    const carved = this.#carved.get(mesh);
+    const packed = mesh.packedSplats;
+    if (!carved || !packed?.packedArray) return;
+    const array = packed.packedArray;
+    carved.alphas.forEach((alpha, i) => { array[4 * i] = (array[4 * i]! & 0x00ffffff) | (alpha << 24); });
+    for (const hidden of carved.byObject.values()) for (const i of hidden) array[4 * i] = array[4 * i]! & 0x00ffffff;
+    packed.needsUpdate = true;
+    mesh.updateVersion();
+    this.#onDirty();
+  }
+
+  /** Volume d'un objet au sol, lu des splats opaques de son fichier complet. */
+  #volume(mesh: SplatMesh): Footprint {
+    return footprint(opaqueCentres([mesh]));
+  }
+
+  /**
+   * L'objet a-t-il été filmé dans un bâtiment des vues aériennes : ont-elles un toit au-dessus de son trajet ?
+   * Rend le dedans du bâtiment, ou `null` s'il est dehors (ou sans trajet).
+   */
+  async #judge({ object, views }: CarveParams): Promise<Footprint | null> {
+    const path = (await this.#routeOf(object))?.points;
+    if (!path) return null;
+    return isSheltered(path, opaqueCentres(views.flatMap((view) => this.#viewMeshes(view)))) ? interior(path) : null;
+  }
+
+  /** Le trajet d'un lieu filmé à pied, dès qu'il est reçu. */
+  async #routeOf(id: string): Promise<WalkRoute | null> {
+    for (;;) {
+      const route = this.route(id);
+      if (route !== undefined) return route;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      if (!this.#scans.has(id)) return null;
+    }
+  }
+
+  /** Montre ou efface un objet au sol, sans toucher à ses splats. */
+  #showObject(object: string, shown: boolean): void {
+    const meshes = [this.#meshes.get(object), this.#previews.get(object), ...(this.#extras.get(object) ?? [])];
+    for (const mesh of meshes) if (mesh) mesh.opacity = shown ? 1 : 0;
+    this.#onDirty();
+  }
+
+  /** Les fichiers à l'écran d'une vue aérienne : son aperçu, ou son fichier complet et sa suite. */
+  #viewMeshes(view: string): SplatMesh[] {
+    const meshes: SplatMesh[] = [];
+    const preview = this.#previews.get(view);
+    if (preview) meshes.push(preview);
+    const mesh = this.#meshes.get(view);
+    if (mesh && this.#loaded.has(view)) meshes.push(mesh, ...(this.#extras.get(view) ?? []));
+    return meshes;
   }
 
   /**
@@ -413,6 +538,12 @@ export class SplatLayer {
   /** À appeler après la passe du relief : dessine par-dessus, sans rien effacer. `distance` : éloignement de la vue. */
   render(camera: PerspectiveCamera, distance = 0, viewportHeight = 1, { immersive = false } = {}): void {
     if (this.#meshes.size === 0 && this.#previews.size === 0) return;
+    // la caméra entre dans un bâtiment ou en sort : la machine l'apprend dès qu'elle a bougé d'un pas
+    if (!(camera.position.distanceTo(this.#cameraSent) < CAMERA_STEP)) {
+      this.#cameraSent.copy(camera.position);
+      const { x, y, z } = camera.position;
+      this.#subtraction.send({ type: 'camera.moved', camera: { x, y, z } });
+    }
     this.#pickLevels(distance);
     this.#sizeStrokes((2 * distance * Math.tan((camera.fov * Math.PI) / 360)) / viewportHeight);
     const autoClear = this.#renderer.autoClear;
@@ -432,8 +563,28 @@ export class SplatLayer {
 
   dispose(): void {
     this.setScans([]);
+    this.#subtraction.stop();
     this.#scene.remove(this.#spark);
     if (this.#traces) this.#traces.scene.remove(this.#traces.spark);
     if (this.#covers) this.#covers.scene.remove(this.#covers.spark);
   }
+}
+
+/** L'opacité de chaque splat d'un fichier compact : l'octet de poids fort du premier mot. */
+function alphasOf(array: Uint32Array, count: number): Uint8Array {
+  const alphas = new Uint8Array(count);
+  for (let i = 0; i < count; i += 1) alphas[i] = array[4 * i]! >>> 24;
+  return alphas;
+}
+
+/** Centres des splats opaques de fichiers posés dans la scène (x, y, z à la suite, repère du viewer). */
+function opaqueCentres(meshes: readonly SplatMesh[]): Float32Array {
+  const points: number[] = [];
+  for (const mesh of meshes) {
+    const { x, y, z } = mesh.position;
+    mesh.forEachSplat((_index, center, _scales, _quaternion, opacity) => {
+      if (opacity >= OPAQUE) points.push(center.x + x, center.y + y, center.z + z);
+    });
+  }
+  return new Float32Array(points);
 }
