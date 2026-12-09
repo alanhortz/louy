@@ -122,7 +122,11 @@ export const carveMachine = setup({
   },
   states: {
     arriving: {
-      on: { 'object.loaded': { guard: 'isThisObject', target: 'standing', actions: 'recordVolume' } },
+      on: { 'object.loaded': { guard: 'isThisObject', target: 'sorting', actions: 'recordVolume' } },
+    },
+    /** L'objet vient d'être affiché : seul, il est prêt ; avec une vue aérienne, on le raccorde d'abord. */
+    sorting: {
+      always: [{ guard: 'hasViews', target: 'judging' }, { target: 'standing' }],
     },
     standing: {
       entry: { type: 'settled', params: carveParams },
@@ -198,14 +202,17 @@ export type SubtractionEvent =
 
 export const subtractionMachine = setup({
   types: {
-    context: {} as { views: readonly string[]; camera: CameraPosition | null },
+    /** `spawned` : acteurs d'objets créés jusqu'ici — chacun reçoit ainsi son propre identifiant. */
+    context: {} as { views: readonly string[]; camera: CameraPosition | null; spawned: number },
     events: {} as SubtractionEvent,
   },
   actors: { carve: carveMachine },
   actions: {
     spawnCarve: spawnChild('carve', {
+      id: ({ context }) => `carve-${context.spawned}`,
       input: ({ context, event }) => ({ object: event.type === 'object.wanted' ? event.object : '', views: context.views, camera: context.camera }),
     }),
+    countSpawn: assign({ spawned: ({ context }) => context.spawned + 1 }),
     addView: assign({
       views: ({ context, event }) => (event.type === 'view.shown' ? [...context.views.filter((v) => v !== event.view), event.view] : context.views),
     }),
@@ -224,12 +231,12 @@ export const subtractionMachine = setup({
   },
 }).createMachine({
   id: 'subtraction',
-  context: { views: [], camera: null },
+  context: { views: [], camera: null, spawned: 0 },
   initial: 'watching',
   states: {
     watching: {
       on: {
-        'object.wanted': { actions: 'spawnCarve' },
+        'object.wanted': { actions: ['spawnCarve', 'countSpawn'] },
         'object.loaded': { actions: 'tellObjects' },
         'object.dropped': { actions: 'tellObjects' },
         'view.shown': { actions: ['addView', 'tellViews'] },

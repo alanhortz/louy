@@ -47,18 +47,25 @@ describe('bâti 3D : contours et volumes', () => {
   });
 });
 
+/** Le calque, avec des annonces notées au lieu d'être envoyées à l'application. */
+const layer = (visible: boolean, log: string[] = []) => createActor(buildingsMachine.provide({
+  actions: { publish: () => { log.push('allumé'); }, withdraw: () => { log.push('éteint'); } },
+}), { input: { visible } }).start();
+
 describe('calque du bâti', () => {
   it('s’allume et s’éteint, en l’annonçant', () => {
-    const actor = createActor(buildingsMachine, { input: { visible: false } }).start();
+    const log: string[] = [];
+    const actor = layer(false, log);
     expect(actor.getSnapshot().value).toBe('hidden');
     actor.send({ type: 'buildings.toggled' });
     expect(actor.getSnapshot().value).toBe('shown');
     actor.send({ type: 'buildings.toggled' });
     expect(actor.getSnapshot().value).toBe('hidden');
+    expect(log).toEqual(['allumé', 'éteint']);
   });
 
   it('s’ouvre allumé quand le lien le demande', () => {
-    expect(createActor(buildingsMachine, { input: { visible: true } }).start().getSnapshot().value).toBe('shown');
+    expect(layer(true).getSnapshot().value).toBe('shown');
   });
 });
 

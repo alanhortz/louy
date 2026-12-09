@@ -123,7 +123,7 @@ describe('vue partageable', () => {
   });
 
   it('produit un lien lisible', () => {
-    expect(encodeView(view)).toBe('c=688879,605554,426,137,58&s=2013-2014.mnt.infrared.2019&o=ciodftrbmsnkwvu&cam=519');
+    expect(encodeView(view)).toBe('c=688879,605554,426,137,58&s=2013-2014.mnt.infrared.2019&o=ciodftrbmsnkwvuh&cam=519');
   });
 
   it('garde l’imagerie et les objets allumés pour un lien d’avant leur existence, et éteints si le lien le dit', () => {
@@ -133,7 +133,7 @@ describe('vue partageable', () => {
     expect([old.overlays.fun, old.overlays.art]).toEqual([false, false]);
     expect([DEFAULT_VIEW.overlays.fun, DEFAULT_VIEW.overlays.art]).toEqual([false, false]);
     const off = encodeView({ ...view, overlays: { ...view.overlays, scans: false, objects: false, survival: false } });
-    expect(off).toContain('o=cftrbmsnkwvuxyz');
+    expect(off).toContain('o=cftrbmsnkwvuhxyz');
     expect(decodeView(off).overlays.art).toBe(true);
     expect(decodeView(off).overlays.fun).toBe(true);
     expect(decodeView(off).overlays.survival).toBe(false);

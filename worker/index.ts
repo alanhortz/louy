@@ -65,7 +65,7 @@ import {
 import {
   SERVICE_PATTERN, TILE_SIZES, WARM_FLAG, edgeTileUrl, exportUrl, isImmutableService, parseTilePath, siblingVintages,
 } from '../src/domain/tiles.ts';
-import { WALLONIA_EXTENT, isValidAddress, paddedExtent } from '../src/domain/tiling.ts';
+import { REQUEST_PX, WALLONIA_EXTENT, isValidAddress, paddedExtent } from '../src/domain/tiling.ts';
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -361,6 +361,15 @@ async function release(origin: string, route: string, lane: number, cache: Cache
 /** Refus d'une étape vide avant de l'accepter : assez pour passer un SPW saturé, pas assez pour le presser. */
 const EMPTY_TRIES = 3;
 
+/** L'étape précédente, déjà gardée, finit-elle sur une ligne entièrement mesurée ? */
+async function followsMeasuredRow(stage: Request, k: number, cache: Cache): Promise<boolean> {
+  if (k === 0) return false;
+  const before = await cache.match(new Request(stage.url.replace(/etape=\d+$/, `etape=${k - 1}`)));
+  if (!before) return false;
+  const values = new Uint16Array(await before.arrayBuffer());
+  return values.subarray(values.length - REQUEST_PX).every((v) => v !== 0);
+}
+
 /** Compte un refus de plus pour cette étape vide ; vrai quand elle en a eu assez et doit être acceptée. */
 async function emptyAccepted(stage: Request, cache: Cache): Promise<boolean> {
   const key = new Request(`${stage.url}&vide`);
@@ -385,11 +394,12 @@ async function stageValues(tile: ExactTile, stage: number, key: Request, cache: 
     const placed = await identify(exactStageRequest(tile, stage, true));
     if (placed === null) return null;
     try { values = encodeExactValuesByPosition(JSON.parse(placed), tile, stage); } catch { return null; }
-    // une étape dans l'image du LiDAR qui revient entièrement vide : le plus souvent, le SPW n'a pas répondu
-    // (surchargé, interrompu). Gardée, elle trouerait la tuile pour toujours — des murs noirs dans la carte. On ne
-    // la garde pas : la chaîne s'arrête et reprendra plus tard, au pas des visites. Au bout de EMPTY_TRIES refus, on
-    // l'accepte : c'est alors vraisemblablement une zone sans mesure (au-delà de la frontière, dans l'emprise).
-    if (coverage === 'all' && values.every((v) => v === 0) && !(await emptyAccepted(key, cache))) return null;
+    // une étape qui revient entièrement vide alors que l'étape précédente finit sur une ligne entièrement mesurée :
+    // la frontière ne coupe jamais net 136 m de mesures, c'est le SPW qui n'a pas répondu (surchargé, interrompu).
+    // Gardée, elle trouerait la tuile pour toujours — des murs noirs dans la carte. On ne la garde pas : la chaîne
+    // s'arrête et reprendra plus tard, au pas des visites ; au bout de EMPTY_TRIES refus, on l'accepte quand même.
+    // Une étape vide au bord de la couverture (ligne précédente en partie vide) est gardée telle quelle.
+    if (values.every((v) => v === 0) && await followsMeasuredRow(key, stage, cache) && !(await emptyAccepted(key, cache))) return null;
   }
   await cache.put(key, binary(values, STAGE_CACHE));
   return values;
