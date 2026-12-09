@@ -35,6 +35,7 @@ import { inPeriod, samePatch, type PeriodPatch } from '../domain/period.ts';
 import { CameraViewLayer, type CameraProjection } from './CameraViewLayer.ts';
 import { clipPose, type ClipKey, type ScanClip } from '../domain/clips.ts';
 import { DroneLayer } from './DroneLayer.ts';
+import { BuildingsLayer } from './BuildingsLayer.ts';
 import type { DroneFlight } from '../domain/droneFlights.ts';
 import { SatelliteLayer } from './SatelliteLayer.ts';
 import { VideoCardLayer } from './VideoCardLayer.ts';
@@ -167,6 +168,8 @@ export interface Flyover {
   azimuth?: number;
   /** Nombre de tours de l'orbite, négatif pour l'autre sens ; à défaut, elle dure jusqu'au premier geste. */
   turns?: number;
+  /** Altitude du lieu, quand il n'est pas sur le relief (un objet à un étage) : l'orbite tourne à cette hauteur. */
+  altitude?: number;
 }
 
 interface TileLike { level: number; i: number; j: number }
@@ -212,6 +215,8 @@ export class SceneEngine {
   #clips: VideoCardLayer | null = null;
   #extraClips: readonly ScanClip[] = [];
   #drones: DroneLayer | null = null;
+  /** Bâti 3D : présent tant que son calque est allumé. */
+  #buildings: BuildingsLayer | null = null;
   /** Le lieu où l'on marche, tel que la balade le connaît : son sol, et ce qui s'y dresse. */
   #walkGround: WalkGround | null = null;
   /** Visite guidée en cours : le trajet, l'instant où l'on en est, et la vue à rendre en sortant. */
@@ -375,7 +380,7 @@ export class SceneEngine {
   }
 
   /** Amène la caméra à `height` mètres au-dessus d'un lieu, en orbite si demandé. */
-  flyOver({ x, y, height, orbit, azimuth, turns }: Flyover): void {
+  flyOver({ x, y, height, orbit, azimuth, turns, altitude }: Flyover): void {
     const heading = azimuth ?? this.getPose().azimuth;
     this.setPose({
       x, y,
@@ -383,7 +388,11 @@ export class SceneEngine {
       azimuth: heading,
       tilt: FLYOVER_TILT,
     });
-    if (orbit) this.#orbit(turns ?? Infinity);
+    if (orbit) {
+      this.#orbit(turns ?? Infinity);
+      // le repère du monde porte les altitudes telles quelles : la cible monte à l'étage de l'objet
+      if (altitude !== undefined) this.#controls.orbitAltitude = altitude;
+    }
     // la destination est connue : on l'annonce sans attendre la fin de l'orbite
     this.#unsettled = false;
     this.#listeners.onViewSettled(this.getPose());
@@ -823,6 +832,13 @@ export class SceneEngine {
     this.#wake();
   }
 
+  /** Allume ou éteint le bâti 3D : les bâtiments du PICC montés en volumes autour du point visé. */
+  setBuildings(shown: boolean): void {
+    if (shown && !this.#buildings) this.#buildings = new BuildingsLayer(this.#renderer, () => this.#exactRelief, () => this.#wake());
+    if (!shown && this.#buildings) { this.#buildings.dispose(); this.#buildings = null; }
+    this.#wake();
+  }
+
   /** Vols de drone à montrer en vol dans la carte. */
   setDroneFlights(flights: readonly DroneFlight[]): void {
     if (flights.length > 0 && !this.#drones) { this.#drones = new DroneLayer(this.#renderer, this.#overlayRoot); this.#drones.setSight(this.#droneSight); }
@@ -868,6 +884,7 @@ export class SceneEngine {
     this.#cameraView?.dispose();
     this.#satellite?.dispose();
     this.#drones?.dispose();
+    this.#buildings?.dispose();
     this.#vessels?.dispose();
     cancelAnimationFrame(this.#raf);
     this.#teardown.abort();
@@ -922,6 +939,7 @@ export class SceneEngine {
   }
 
   #endOrbit(): void {
+    this.#controls.orbitAltitude = null;
     if (this.#controls.autoRotate === 0) return;
     this.#controls.autoRotate = 0;
     this.#listeners.onOrbitEnded();
@@ -1123,6 +1141,11 @@ export class SceneEngine {
     }
     // les images de la vue satellite recouvrent le relief ; tout le reste se dessine par-dessus
     this.#satellite?.render(this.#camera);
+    if (this.#buildings) {
+      const { x, y } = this.#lookedAt();
+      this.#buildings.follow(x, y, this.#controls.distance);
+      this.#buildings.render(this.#camera);
+    }
     this.#splats?.render(this.#camera, this.#controls.distance, this.#size.height);
     this.#walk?.renderPointer(this.#renderer);
     const sight = this.#walk ? this.#walkGround : null;

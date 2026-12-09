@@ -110,7 +110,7 @@ describe('vue partageable', () => {
   const view: View = {
     pose: { x: 688879, y: 605554, distance: 426, azimuth: 137, tilt: 58 },
     scene: { campaign: '2013-2014', surface: 'mnt', tint: 'infrared', vintage: '2019' },
-    overlays: { places: false, cameras: true, scans: true, objects: true, survival: true, fun: true, art: true, streets: true, vessels: true, motorways: true, orthophoto: true, clouds: true, sports: true, backed: true, drones: true, videos: true },
+    overlays: { places: false, cameras: true, scans: true, objects: true, survival: true, fun: true, art: true, streets: true, vessels: true, motorways: true, orthophoto: true, clouds: true, sports: true, backed: true, drones: true, videos: true, buildings: true },
     cameraId: '519',
   };
 

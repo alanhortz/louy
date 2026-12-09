@@ -42,7 +42,7 @@ interface ViewerContext extends Omit<EngineInput, 'mount'> {
   points: number;
   failure: string | null;
   /** Scan 3D en cours d'arrivée (téléchargement ou construction à l'écran) ; `null` quand tout est là. */
-  scanBuild: { id: string; phase: 'loading' | 'building'; fraction: number } | null;
+  scanBuild: { id: string; phase: 'loading' | 'building' | 'fitting'; fraction: number } | null;
   /** La visite se regarde dans un casque de réalité virtuelle. */
   immersive: boolean;
 }
@@ -74,6 +74,7 @@ function remembered(context: ViewerContext, event: ViewerEvent): Partial<ViewerC
     case 'viewer.clipsChanged': return { clips: event.clips };
     case 'viewer.droneFlightsChanged': return { droneFlights: event.flights };
     case 'viewer.droneSightChanged': return { droneSight: event.visible };
+    case 'viewer.buildingsChanged': return { buildings: event.visible };
     default: return {};
   }
 }
@@ -81,6 +82,7 @@ function remembered(context: ViewerContext, event: ViewerEvent): Partial<ViewerC
 const COMMANDS = [
   'viewer.sceneChanged', 'viewer.periodChanged', 'viewer.overlayChanged', 'viewer.overlayActivated', 'viewer.scansChanged',
   'viewer.scansPreloaded', 'viewer.cameraProjected', 'viewer.satelliteChanged', 'viewer.clipsChanged', 'viewer.droneFlightsChanged', 'viewer.droneSightChanged',
+  'viewer.buildingsChanged',
   'viewer.poseApplied',
 ] as const;
 
@@ -116,6 +118,7 @@ export const viewerMachine = viewer.createMachine({
     clips: [],
     droneFlights: [],
     droneSight: true,
+    buildings: false,
     scanBuild: null,
     immersive: false,
     loading: true,
@@ -195,8 +198,11 @@ export const viewerMachine = viewer.createMachine({
         },
         'engine.scanProgressed': {
           actions: assign({
-            scanBuild: ({ event }) =>
-              (event.phase === 'ready' ? null : { id: event.id, phase: event.phase, fraction: event.fraction }),
+            // un lieu prêt n'efface que son propre avancement : un autre peut être en train d'arriver
+            scanBuild: ({ context, event }) =>
+              (event.phase === 'ready'
+                ? (context.scanBuild?.id === event.id ? null : context.scanBuild)
+                : { id: event.id, phase: event.phase, fraction: event.fraction }),
           }),
         },
         // le calque éteint, plus rien n'arrive

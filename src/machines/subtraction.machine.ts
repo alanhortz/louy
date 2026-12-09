@@ -6,10 +6,16 @@
  * - `arriving` : son fichier complet n'est pas là, on ne connaît pas son volume ;
  * - `standing` : il est là, sans vue aérienne ;
  * - `judging` : une vue aérienne est là, on regarde si elle a un toit au-dessus de son trajet filmé ;
+ * - `undecided` : ce regard a échoué — on ne touche à rien jusqu'à ce que les vues changent ;
  * - `outdoors` : il est dehors (un mur dans une cour) — les splats des vues dans son volume sont éteints, il est
  *   plus juste qu'elles de près ;
- * - `indoors` : il est dans un bâtiment (une pièce) — vu du dehors, le bâtiment des vues l'emporte et l'objet
- *   s'efface ; la caméra entrée dans le bâtiment, on ne touche à rien, les deux se superposent.
+ * - `indoors` : il est dans un bâtiment (une pièce) — vu du dehors, le bâtiment des vues l'emporte, l'objet
+ *   s'efface et seules les arêtes du bloc qui le délimite, en bleu, disent qu'il est là ; la caméra entrée dans le
+ *   bâtiment, la délimitation s'en va et l'objet remplace les vues : leurs splats dans son volume sont éteints.
+ *
+ * L'objet n'est annoncé à la machine qu'une fois affiché : la soustraction ne creuse jamais une vue sous un objet qui
+ * n'est pas encore là. Et il n'est « prêt » pour les indicateurs de chargement qu'en arrivant dans un état stable
+ * (`settled`) : tant qu'on le raccorde aux vues — jugement, soustraction —, il est « en raccord ».
  *
  * Un acteur par objet, et non un état par combinaison d'objets et de vues : les états restent les mêmes quel que
  * soit le nombre de lieux affichés. Les effets (lire les volumes, éteindre des splats, effacer un objet)
@@ -48,14 +54,16 @@ export interface CarveInput {
   camera: CameraPosition | null;
 }
 
-/** Paramètres des effets : l'objet, son volume, et les vues concernées. */
+/** Paramètres des effets : l'objet, son volume, le dedans de son bâtiment, et les vues concernées. */
 export interface CarveParams {
   object: string;
   volume: Footprint | null;
+  interior: Footprint | null;
   views: readonly string[];
 }
 
-const carveParams = ({ context }: { context: CarveContext }): CarveParams => ({ object: context.object, volume: context.volume, views: context.views });
+const carveParams = ({ context }: { context: CarveContext }): CarveParams =>
+  ({ object: context.object, volume: context.volume, interior: context.interior, views: context.views });
 
 const inside = (interior: Footprint | null, camera: CameraPosition | null): boolean =>
   interior !== null && camera !== null && covers(interior, camera.x, camera.y, camera.z);
@@ -96,6 +104,12 @@ export const carveMachine = setup({
     hideObject: (_, _params: CarveParams) => {},
     /** Remontre l'objet (fourni par le calque). */
     showObject: (_, _params: CarveParams) => {},
+    /** Dessine les arêtes du bloc qui délimite l'objet, en bleu (fourni par le calque). */
+    showOutline: (_, _params: CarveParams) => {},
+    /** Efface ces arêtes (fourni par le calque). */
+    hideOutline: (_, _params: CarveParams) => {},
+    /** L'objet est raccordé aux vues : il est prêt, pour les indicateurs de chargement (fourni par le calque). */
+    settled: (_, _params: CarveParams) => {},
   },
 }).createMachine({
   id: 'carve',
@@ -111,6 +125,7 @@ export const carveMachine = setup({
       on: { 'object.loaded': { guard: 'isThisObject', target: 'standing', actions: 'recordVolume' } },
     },
     standing: {
+      entry: { type: 'settled', params: carveParams },
       always: { guard: 'hasViews', target: 'judging' },
     },
     judging: {
@@ -125,15 +140,21 @@ export const carveMachine = setup({
           },
           { target: 'outdoors' },
         ],
-        // une vue illisible : on ne touche à rien, comme dans un bâtiment visité
-        onError: { target: 'indoors.visited' },
+        // une vue illisible : on ne touche à rien, jusqu'à ce que les vues changent
+        onError: { target: 'undecided' },
       },
       always: { guard: 'hasNoView', target: 'standing' },
       // une vue arrive ou s'en va pendant qu'on regarde : on regarde de nouveau
       on: { 'views.changed': { target: 'judging', reenter: true, actions: 'recordViews' } },
     },
+    /** Le jugement a échoué : on ne touche à rien ; une autre vue, ou la même rechargée, relance le jugement. */
+    undecided: {
+      entry: { type: 'settled', params: carveParams },
+      always: { guard: 'hasNoView', target: 'standing' },
+      on: { 'views.changed': { target: 'judging', actions: 'recordViews' } },
+    },
     outdoors: {
-      entry: { type: 'subtract', params: carveParams },
+      entry: [{ type: 'subtract', params: carveParams }, { type: 'settled', params: carveParams }],
       exit: { type: 'restore', params: carveParams },
       always: { guard: 'hasNoView', target: 'standing' },
       // une vue arrive, s'en va, ou change de fichier (l'aperçu, puis le fichier complet) : on regarde de nouveau
@@ -147,14 +168,16 @@ export const carveMachine = setup({
         placing: {
           always: [{ guard: 'cameraIsInside', target: 'visited' }, { target: 'seenFromOutside' }],
         },
-        /** La caméra est hors du bâtiment : il l'emporte, l'objet s'efface. */
+        /** La caméra est hors du bâtiment : il l'emporte, l'objet s'efface, sa délimitation dit où il est. */
         seenFromOutside: {
-          entry: { type: 'hideObject', params: carveParams },
-          exit: { type: 'showObject', params: carveParams },
+          entry: [{ type: 'hideObject', params: carveParams }, { type: 'showOutline', params: carveParams }, { type: 'settled', params: carveParams }],
+          exit: [{ type: 'hideOutline', params: carveParams }, { type: 'showObject', params: carveParams }],
           on: { 'camera.moved': [{ guard: 'cameraEnters', target: 'visited', actions: 'recordCamera' }, { actions: 'recordCamera' }] },
         },
-        /** La caméra est dans le bâtiment : l'objet et les vues se superposent, on ne touche à rien. */
+        /** La caméra est dans le bâtiment : l'objet remplace les vues — leurs splats dans son volume sont éteints. */
         visited: {
+          entry: [{ type: 'subtract', params: carveParams }, { type: 'settled', params: carveParams }],
+          exit: { type: 'restore', params: carveParams },
           on: { 'camera.moved': [{ guard: 'cameraLeaves', target: 'seenFromOutside', actions: 'recordCamera' }, { actions: 'recordCamera' }] },
         },
       },
@@ -193,10 +216,10 @@ export const subtractionMachine = setup({
     /** Transmet l'événement à chaque objet au sol ; chacun ne retient que ce qui le concerne. */
     tellObjects: enqueueActions(({ event, enqueue, self }) => {
       if (event.type !== 'object.loaded' && event.type !== 'object.dropped' && event.type !== 'camera.moved') return;
-      for (const child of Object.values(self.getSnapshot().children)) if (child) enqueue.sendTo(child, event);
+      for (const child of Object.values(self.getSnapshot().children)) if (child?.getSnapshot().status === 'active') enqueue.sendTo(child, event);
     }),
     tellViews: enqueueActions(({ context, enqueue, self }) => {
-      for (const child of Object.values(self.getSnapshot().children)) if (child) enqueue.sendTo(child, { type: 'views.changed', views: context.views });
+      for (const child of Object.values(self.getSnapshot().children)) if (child?.getSnapshot().status === 'active') enqueue.sendTo(child, { type: 'views.changed', views: context.views });
     }),
   },
 }).createMachine({

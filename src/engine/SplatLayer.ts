@@ -13,10 +13,10 @@
  */
 
 import { dyno, SparkRenderer, SplatEdit, SplatEditRgbaBlendMode, SplatEditSdf, SplatEditSdfType, SplatMesh } from '@sparkjsdev/spark';
-import { Scene as ThreeScene, Vector3, type PerspectiveCamera, type WebGLRenderer } from 'three';
+import { BoxGeometry, EdgesGeometry, LineBasicMaterial, LineSegments, Scene as ThreeScene, Vector3, type PerspectiveCamera, type WebGLRenderer } from 'three';
 import { createActor, fromPromise, type Actor } from 'xstate';
 import { nearestFirst, type Scan } from '../domain/scans.ts';
-import { covers, footprint, interior, isAerialView, isGroundObject, isSheltered, OPAQUE, type Footprint } from '../domain/subtraction.ts';
+import { covers, footprint, interior, isAerialView, isGroundObject, isSheltered, OPAQUE, outlineBox, type Footprint } from '../domain/subtraction.ts';
 import { carveMachine, subtractionMachine, type CarveParams } from '../machines/subtraction.machine.ts';
 import * as T from '../domain/tiling.ts';
 import { buildGround, buildRoute, type WalkGround, type WalkRoute } from '../domain/walk.ts';
@@ -24,7 +24,11 @@ import { buildGround, buildRoute, type WalkGround, type WalkRoute } from '../dom
 /** Où en est l'arrivée d'un scan : son téléchargement, puis sa construction à l'écran. */
 export interface ScanProgress {
   id: string;
-  phase: 'loading' | 'building' | 'ready';
+  /**
+   * `fitting` : un objet au sol, affiché, que l'on raccorde aux vues aériennes à l'écran (voir la machine de
+   * soustraction) ; il n'est prêt qu'une fois ce raccord fait.
+   */
+  phase: 'loading' | 'building' | 'fitting' | 'ready';
   /** Avancement de la phase en cours, de 0 à 1. */
   fraction: number;
 }
@@ -39,6 +43,8 @@ const STROKE_CUT = 1.6;
 const LANDING_HEIGHT = 6000;
 /** L'avancement est annoncé par pas de 5 % : assez pour le lire, sans noyer le journal. */
 const PROGRESS_STEPS = 20;
+/** Bleu des tracés de L'Oûy (vols de drone, délimitations). */
+const ACCENT = 0x00d4ff;
 /** Déplacement de la caméra, en mètres, au-delà duquel on le signale aux objets au sol. */
 const CAMERA_STEP = 0.25;
 /** Fichiers complets téléchargés et décodés en même temps. */
@@ -87,6 +93,10 @@ export class SplatLayer {
    * machine dit quand ; le calque lit les volumes et éteint ou rallume les splats.
    */
   readonly #subtraction: Actor<typeof subtractionMachine>;
+  /** Arêtes du bloc qui délimite chaque objet au sol masqué par une vue aérienne. */
+  readonly #outlines = new Map<string, LineSegments>();
+  /** Le trait de ces arêtes : le bleu des tracés de L'Oûy, visible à travers le bâtiment qui cache l'objet. */
+  readonly #outlineMaterial = new LineBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.95, depthTest: false });
   /** Dernière position de la caméra annoncée à la machine : on ne l'annonce de nouveau qu'une fois déplacée. */
   readonly #cameraSent = new Vector3(Number.NaN, Number.NaN, Number.NaN);
   /** Opacités d'origine d'un fichier de vue aérienne, et ses splats éteints par chaque objet au sol. */
@@ -109,6 +119,9 @@ export class SplatLayer {
             restore: (_, params: CarveParams) => this.#restore(params),
             hideObject: (_, params: CarveParams) => this.#showObject(params.object, false),
             showObject: (_, params: CarveParams) => this.#showObject(params.object, true),
+            showOutline: (_, params: CarveParams) => this.#showOutline(params),
+            hideOutline: (_, params: CarveParams) => this.#hideOutline(params.object),
+            settled: (_, params: CarveParams) => this.#onProgress({ id: params.object, phase: 'ready', fraction: 1 }),
           },
           actors: {
             judge: fromPromise<Footprint | null, CarveParams>(async ({ input }) => this.#judge(input)),
@@ -220,12 +233,11 @@ export class SplatLayer {
       this.#closePreview(scan.id);
       mesh.visible = true;
       this.#loaded.add(scan.id);
-      this.#onProgress({ id: scan.id, phase: 'ready', fraction: 1 });
+      this.#shown(scan.id, mesh);
       this.#onDirty();
     } else {
       this.#build(scan.id, mesh, scan.trace === true);
     }
-    if (isGroundObject(scan)) this.#subtraction.send({ type: 'object.loaded', object: scan.id, volume: this.#volume(mesh) });
     if (isAerialView(scan)) this.#subtraction.send({ type: 'view.shown', view: scan.id });
     this.#extend(scan, 0);
     this.#pump();
@@ -312,7 +324,7 @@ export class SplatLayer {
       if (elapsed >= 1) {
         mesh.remove(edit);
         mesh.onFrame = undefined;
-        announce({ id, phase: 'ready', fraction: 1 });
+        if (role === 'scan') this.#shown(id, mesh);
       } else {
         const reached = Math.floor(elapsed * PROGRESS_STEPS);
         if (reached !== step) { step = reached; announce({ id, phase: 'building', fraction: elapsed }); }
@@ -321,6 +333,21 @@ export class SplatLayer {
       this.#onDirty();
     };
     this.#onDirty();
+  }
+
+  /**
+   * Un lieu entier est à l'écran. Un objet au sol est alors annoncé à la machine de soustraction — jamais avant :
+   * elle ne creuse pas une vue sous un objet qui n'est pas encore là — et reste « en raccord » jusqu'à ce qu'elle
+   * le dise prêt ; tout autre lieu est prêt tout de suite.
+   */
+  #shown(id: string, mesh: SplatMesh): void {
+    const scan = this.#scans.get(id);
+    if (scan && isGroundObject(scan)) {
+      this.#onProgress({ id, phase: 'fitting', fraction: 0 });
+      this.#subtraction.send({ type: 'object.loaded', object: id, volume: this.#volume(mesh) });
+    } else {
+      this.#onProgress({ id, phase: 'ready', fraction: 1 });
+    }
   }
 
   /** Éteint, dans les fichiers des vues aériennes, les splats qui tombent dans le volume de l'objet au sol. */
@@ -373,10 +400,11 @@ export class SplatLayer {
    * L'objet a-t-il été filmé dans un bâtiment des vues aériennes : ont-elles un toit au-dessus de son trajet ?
    * Rend le dedans du bâtiment, ou `null` s'il est dehors (ou sans trajet).
    */
-  async #judge({ object, views }: CarveParams): Promise<Footprint | null> {
+  async #judge({ object, volume, views }: CarveParams): Promise<Footprint | null> {
     const path = (await this.#routeOf(object))?.points;
-    if (!path) return null;
-    return isSheltered(path, opaqueCentres(views.flatMap((view) => this.#viewMeshes(view)))) ? interior(path) : null;
+    if (!path || !volume) return null;
+    const aerial = opaqueCentres(views.flatMap((view) => this.#viewMeshes(view)));
+    return isSheltered(path, aerial) ? interior(path, volume, aerial) : null;
   }
 
   /** Le trajet d'un lieu filmé à pied, dès qu'il est reçu. */
@@ -387,6 +415,30 @@ export class SplatLayer {
       await new Promise((resolve) => setTimeout(resolve, 100));
       if (!this.#scans.has(id)) return null;
     }
+  }
+
+  /** Dessine les arêtes du bloc qui délimite l'objet : il est là, dans le bâtiment qui le cache. */
+  #showOutline({ object, interior: inner }: CarveParams): void {
+    const box = inner ? outlineBox(inner) : null;
+    if (!box) return;
+    this.#hideOutline(object);
+    const edges = new LineSegments(new EdgesGeometry(new BoxGeometry(box.length, box.height, box.width)), this.#outlineMaterial);
+    edges.position.set(box.x, box.y, box.z);
+    // l'angle du grand axe va de x vers z ; la rotation de three.js autour de y va de z vers x
+    edges.rotation.y = -box.angle;
+    edges.renderOrder = 1;
+    this.#scene.add(edges);
+    this.#outlines.set(object, edges);
+    this.#onDirty();
+  }
+
+  #hideOutline(object: string): void {
+    const edges = this.#outlines.get(object);
+    if (!edges) return;
+    edges.removeFromParent();
+    edges.geometry.dispose();
+    this.#outlines.delete(object);
+    this.#onDirty();
   }
 
   /** Montre ou efface un objet au sol, sans toucher à ses splats. */
@@ -537,7 +589,7 @@ export class SplatLayer {
 
   /** À appeler après la passe du relief : dessine par-dessus, sans rien effacer. `distance` : éloignement de la vue. */
   render(camera: PerspectiveCamera, distance = 0, viewportHeight = 1, { immersive = false } = {}): void {
-    if (this.#meshes.size === 0 && this.#previews.size === 0) return;
+    if (this.#meshes.size === 0 && this.#previews.size === 0 && this.#outlines.size === 0) return;
     // la caméra entre dans un bâtiment ou en sort : la machine l'apprend dès qu'elle a bougé d'un pas
     if (!(camera.position.distanceTo(this.#cameraSent) < CAMERA_STEP)) {
       this.#cameraSent.copy(camera.position);
@@ -564,6 +616,7 @@ export class SplatLayer {
   dispose(): void {
     this.setScans([]);
     this.#subtraction.stop();
+    this.#outlineMaterial.dispose();
     this.#scene.remove(this.#spark);
     if (this.#traces) this.#traces.scene.remove(this.#traces.spark);
     if (this.#covers) this.#covers.scene.remove(this.#covers.spark);

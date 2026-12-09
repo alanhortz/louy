@@ -26,6 +26,8 @@ const ANNOUNCEMENTS = [
   'app.clipRequested', 'viewer.clipPicked',
   // autoroutes
   'motorways.changed', 'motorways.flyRequested',
+  // bâti 3D
+  'buildings.changed',
   // vue satellite
   'satellite.changed',
   // visite guidée

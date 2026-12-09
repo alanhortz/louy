@@ -118,9 +118,25 @@ export function isSheltered(path: Float32Array, aerial: Float32Array): boolean {
   return roofed.size / camera.size >= ROOFED_SHARE;
 }
 
-/** Le dedans du bâtiment, autour du trajet filmé : là où la caméra est « entrée ». */
-export function interior(path: Float32Array): Footprint {
+/**
+ * Le dedans du bâtiment, là où la caméra est « entrée » : les cases du volume de l'objet que le toit de la vue
+ * aérienne couvre, du bas de l'objet jusqu'au toit — la pièce entière, et pas la cour vue par ses fenêtres —, plus
+ * les abords du trajet filmé, qui en font toujours partie.
+ */
+export function interior(path: Float32Array, volume: Footprint, aerial: Float32Array): Footprint {
+  let floor = Infinity;
+  for (let p = 1; p < path.length; p += 3) floor = Math.min(floor, path[p]!);
+  // le plus haut de la vue aérienne dans chaque case de l'objet : son toit, s'il dépasse la caméra
+  const tops = new Map<string, number>();
+  for (let p = 0; p + 2 < aerial.length; p += 3) {
+    const k = key(Math.floor(aerial[p]! / CELL), Math.floor(aerial[p + 2]! / CELL));
+    if (volume.cells.has(k)) tops.set(k, Math.max(tops.get(k) ?? -Infinity, aerial[p + 1]!));
+  }
   const cells = new Map<string, [number, number]>();
+  for (const [k, range] of volume.cells) {
+    const top = tops.get(k);
+    if (top !== undefined && top > floor + ROOF_LOW) cells.set(k, [range[0], top]);
+  }
   const grow = Math.ceil(INTERIOR_REACH / CELL);
   for (let p = 0; p + 2 < path.length; p += 3) {
     const i = Math.floor(path[p]! / CELL), k = Math.floor(path[p + 2]! / CELL);
@@ -134,4 +150,52 @@ export function interior(path: Float32Array): Footprint {
     }
   }
   return { cells };
+}
+
+/** Le bloc qui délimite un objet : une boîte posée d'aplomb, tournée selon l'objet. */
+export interface OutlineBox {
+  /** Centre, dans le repère du viewer. */
+  x: number;
+  y: number;
+  z: number;
+  /** Longueur (le long du grand axe), hauteur, largeur, en mètres. */
+  length: number;
+  height: number;
+  width: number;
+  /** Rotation autour de la verticale, en radians (repère du viewer). */
+  angle: number;
+}
+
+/**
+ * Le bloc qui délimite le dedans d'un objet (voir `interior`) : ses cases, tournées selon leur grand axe, et de son
+ * plus bas à son plus haut. `null` sans case.
+ */
+export function outlineBox(volume: Footprint): OutlineBox | null {
+  const xs: number[] = [], zs: number[] = [];
+  let low = Infinity, high = -Infinity;
+  for (const [k, range] of volume.cells) {
+    const [i, j] = k.split(',').map(Number) as [number, number];
+    xs.push((i + 0.5) * CELL); zs.push((j + 0.5) * CELL);
+    low = Math.min(low, range[0]); high = Math.max(high, range[1]);
+  }
+  if (xs.length === 0) return null;
+  const n = xs.length;
+  const mx = xs.reduce((a, b) => a + b, 0) / n, mz = zs.reduce((a, b) => a + b, 0) / n;
+  let sxx = 0, szz = 0, sxz = 0;
+  for (let p = 0; p < n; p += 1) { const dx = xs[p]! - mx, dz = zs[p]! - mz; sxx += dx * dx; szz += dz * dz; sxz += dx * dz; }
+  // le grand axe des cases : celui de la plus grande variance
+  const angle = 0.5 * Math.atan2(2 * sxz, sxx - szz);
+  const c = Math.cos(angle), s = Math.sin(angle);
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (let p = 0; p < n; p += 1) {
+    const dx = xs[p]! - mx, dz = zs[p]! - mz;
+    const u = dx * c + dz * s, v = -dx * s + dz * c;
+    u0 = Math.min(u0, u - CELL / 2); u1 = Math.max(u1, u + CELL / 2);
+    v0 = Math.min(v0, v - CELL / 2); v1 = Math.max(v1, v + CELL / 2);
+  }
+  const um = (u0 + u1) / 2, vm = (v0 + v1) / 2;
+  return {
+    x: mx + um * c - vm * s, y: (low + high) / 2, z: mz + um * s + vm * c,
+    length: u1 - u0, height: high - low, width: v1 - v0, angle,
+  };
 }

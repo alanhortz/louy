@@ -425,6 +425,10 @@
     },
     "x": 733753.1,
     "y": 646565.6,
+    "marker": {
+      "x": 733736.2,
+      "y": 646580.2
+    },
     "splats": "/scans/ecole-du-graffiti-drone.spz",
     "preview": "/scans/ecole-du-graffiti-drone-apercu.spz",
     "light": "/scans/ecole-du-graffiti-drone-leger.spz",

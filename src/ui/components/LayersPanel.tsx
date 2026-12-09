@@ -1,5 +1,5 @@
 import {
-  ClockIcon, CubeTransparentIcon, HeartIcon, LifebuoyIcon, MapIcon, PaintBrushIcon, PhotoIcon, PuzzlePieceIcon, TagIcon, VideoCameraIcon, ViewColumnsIcon,
+  BuildingOffice2Icon, ClockIcon, CubeTransparentIcon, HeartIcon, LifebuoyIcon, MapIcon, PaintBrushIcon, PhotoIcon, PuzzlePieceIcon, TagIcon, VideoCameraIcon, ViewColumnsIcon,
   GlobeEuropeAfricaIcon, ShieldCheckIcon, TrophyIcon, PlayCircleIcon,
 } from '@heroicons/react/24/outline';
 import { useSelector } from '@xstate/react';
@@ -11,6 +11,7 @@ import { VESSEL_SOURCE } from '../../domain/vessels.ts';
 import { camerasFeed } from '../../machines/cameras.machine.ts';
 import { placesStatus, type LayerFeed } from '../../machines/places.machine.ts';
 import { motorwaysAvailable, motorwaysFeed } from '../../machines/motorways.machine.ts';
+import { buildingsFeed } from '../../machines/buildings.machine.ts';
 import { AERIAL_LAYER, ART_LAYER, BACKED_LAYER, CLOUD_LAYER, DRONES_LAYER, FUN_LAYER, OBJECTS_LAYER, ORTHO_LAYER, SPORTS_LAYER, SURVIVAL_LAYER, VIDEOS_LAYER } from '../../machines/scans.layer.ts';
 import { layerAvailable, layerFeed } from '../../machines/selectionLayer.machine.ts';
 import { streetsCount, streetsFeed, streetsOutOfRange } from '../../machines/streets.machine.ts';
@@ -204,6 +205,24 @@ function MotorwaysRow() {
   );
 }
 
+/** Bâti 3D : les bâtiments du PICC en volumes, autour du point visé. */
+function BuildingsRow() {
+  const { t } = useTranslation();
+  const buildings = useChild('buildings');
+  const feed = useSelector(buildings, buildingsFeed);
+  return (
+    <LayerRow
+      icon={<BuildingOffice2Icon aria-hidden="true" />}
+      name={t('layers.buildings')}
+      // le compte dépend du point visé et change à chaque déplacement : la ligne n'en affiche pas
+      count={0}
+      feed={feed}
+      meta={t('layers.buildingsMeta')}
+      onToggle={() => buildings.send({ type: 'buildings.toggled' })}
+    />
+  );
+}
+
 /** Films du temps : les lieux dont l'évolution, d'une photo aérienne à l'autre, vaut d'être regardée. */
 function FilmsRow() {
   const { t } = useTranslation();
@@ -235,6 +254,7 @@ export function LayersPanel() {
         <CamerasRow />
         <VesselsRow />
         <MotorwaysRow />
+        <BuildingsRow />
         <ScanLayerRow layer={AERIAL_LAYER} name={t(AERIAL_LABEL)} icon={<PhotoIcon aria-hidden="true" />} meta={t('layers.aerialMeta')} />
         <ScanLayerRow layer={ORTHO_LAYER} name={t(ORTHO_LABEL)} icon={<GlobeEuropeAfricaIcon aria-hidden="true" />} meta={t('layers.orthoMeta')} />
         <ScanLayerRow layer={CLOUD_LAYER} name={t(CLOUD_LABEL)} icon={<PointCloudIcon aria-hidden="true" />} meta={t('layers.cloudsMeta')} />

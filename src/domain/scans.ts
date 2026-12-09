@@ -315,6 +315,8 @@ export const scanFlyover = (scan: Scan) => ({
   azimuth: scan.view?.azimuth,
   orbit: true,
   turns: scan.view?.sweep === undefined ? undefined : scan.view.sweep / 360,
+  // un objet à un étage : l'orbite tourne à sa hauteur, pas sur le toit que le relief en donne
+  ...(scan.altitude !== undefined ? { altitude: scan.altitude } : {}),
 });
 
 /** Point où la balade au sol commence dans un lieu, quand le visiteur n'en désigne pas un lui-même. */

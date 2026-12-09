@@ -69,6 +69,8 @@ export type EngineCommand =
   | { type: 'viewer.droneFlightsChanged'; flights: DroneFlight[] }
   /** Montrer ou cacher le champ que filme la caméra des drones. */
   | { type: 'viewer.droneSightChanged'; visible: boolean }
+  /** Allumer ou éteindre le bâti 3D. */
+  | { type: 'viewer.buildingsChanged'; visible: boolean }
   | { type: 'viewer.tourPlayChanged'; playing: boolean }
   | { type: 'viewer.tourStopped' }
   | { type: 'viewer.tourRestarted' }
@@ -114,6 +116,8 @@ export interface EngineInput {
   clips: ScanClip[];
   droneFlights: DroneFlight[];
   droneSight: boolean;
+  /** Bâti 3D allumé. */
+  buildings: boolean;
 }
 
 const OVERLAYS: readonly OverlayName[] = ['streets', 'places', 'cameras', 'scans', 'objects', 'survival', 'fun', 'art', 'vessels', 'films', 'location', 'motorways', 'orthophoto', 'clouds', 'sports', 'backed', 'drones', 'videos'];
@@ -189,6 +193,7 @@ export const engineActor = fromCallback<EngineCommand, EngineInput, EngineReport
     engine.setExtraClips(input.clips);
     engine.setDroneSight(input.droneSight);
     engine.setDroneFlights(input.droneFlights);
+    engine.setBuildings(input.buildings);
     // le relief exact, là où il est publié : sa liste arrive à part, et les tuiles concernées sont alors redemandées
     const exact = new AbortController();
     void loadExactRelief(exact.signal).then((index) => { if (!exact.signal.aborted) engine.setExactRelief(index); });
@@ -219,6 +224,7 @@ export const engineActor = fromCallback<EngineCommand, EngineInput, EngineReport
         case 'viewer.tourPlayChanged': return engine.setTourPlaying(command.playing);
         case 'viewer.tourStopped': return engine.stopTour();
         case 'viewer.droneFlightsChanged': return engine.setDroneFlights(command.flights);
+        case 'viewer.buildingsChanged': return engine.setBuildings(command.visible);
         case 'viewer.droneSightChanged': return engine.setDroneSight(command.visible);
         case 'viewer.tourRestarted': return engine.restartTour();
         case 'viewer.vrRequested': return void engine.enterVr();

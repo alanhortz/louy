@@ -2,12 +2,18 @@ import { useSelector } from '@xstate/react';
 import { walkPhase } from '../../machines/walk.machine.ts';
 import { useChild } from '../actors.ts';
 
-/** Part du téléchargement dans la barre : le reste est la construction du lieu (son apparition). */
+/** Part du téléchargement dans la barre, puis de la construction du lieu (son apparition) ; le reste est le raccord. */
 const DOWNLOAD_SHARE = 0.8;
+const BUILD_SHARE = 0.15;
 
-/** L'avancement d'un lieu, de 0 à 1 : son fichier qui arrive, puis le lieu qui se construit. */
-export const placeProgress = (build: { phase: 'loading' | 'building'; fraction: number }): number =>
-  build.phase === 'loading' ? build.fraction * DOWNLOAD_SHARE : DOWNLOAD_SHARE + build.fraction * (1 - DOWNLOAD_SHARE);
+/**
+ * L'avancement d'un lieu, de 0 à 1 : son fichier qui arrive, puis le lieu qui se construit, puis — pour un objet au
+ * sol affiché avec une vue aérienne — son raccord à cette vue.
+ */
+export const placeProgress = (build: { phase: 'loading' | 'building' | 'fitting'; fraction: number }): number =>
+  build.phase === 'loading' ? build.fraction * DOWNLOAD_SHARE
+    : build.phase === 'building' ? DOWNLOAD_SHARE + build.fraction * BUILD_SHARE
+      : DOWNLOAD_SHARE + BUILD_SHARE + build.fraction * (1 - DOWNLOAD_SHARE - BUILD_SHARE);
 
 /**
  * Pendant une visite, une barre fine tout en haut de l'écran : l'avancement du lieu dans lequel on entre — son

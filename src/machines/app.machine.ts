@@ -52,6 +52,7 @@ import { walkMachine, type WalkEmitted } from './walk.machine.ts';
 import { coordinatesMachine } from './coordinates.machine.ts';
 import { locationMachine, type LocationEmitted } from './location.machine.ts';
 import { motorwaysMachine, type MotorwaysEmitted } from './motorways.machine.ts';
+import { buildingsMachine, type BuildingsEmitted } from './buildings.machine.ts';
 import type { DroneFlight } from '../domain/droneFlights.ts';
 import type { SportSequence } from '../domain/sports.ts';
 import { satelliteMachine, type SatelliteEmitted } from './satellite.machine.ts';
@@ -106,6 +107,7 @@ export type AppEvent =
   | WalkEmitted
   | LocationEmitted
   | MotorwaysEmitted
+  | BuildingsEmitted
   | SatelliteEmitted
   | SettingsEmitted
   | TourEmitted;
@@ -200,6 +202,7 @@ export const appMachine = setup({
       coordinates: 'coordinates';
       location: 'location';
       motorways: 'motorways';
+      buildings: 'buildings';
       satellite: 'satellite';
       settings: 'settings';
       tour: 'tour';
@@ -231,6 +234,7 @@ export const appMachine = setup({
     coordinates: coordinatesMachine,
     location: locationMachine,
     motorways: motorwaysMachine,
+    buildings: buildingsMachine,
     satellite: satelliteMachine,
     settings: settingsMachine,
     tour: tourMachine,
@@ -417,6 +421,7 @@ export const appMachine = setup({
         { id: 'location', src: 'location' },
         { id: 'cinema', src: 'cinema' },
         { id: 'motorways', src: 'motorways', input: ({ context }) => ({ visible: context.view.overlays.motorways }) },
+        { id: 'buildings', src: 'buildings', input: ({ context }) => ({ visible: context.view.overlays.buildings }) },
         { id: 'satellite', src: 'satellite' },
         { id: 'tour', src: 'tour' },
         { id: 'settings', src: 'settings', input: ({ context }) => ({ definition: readDefinition(context.support?.profile) }) },
@@ -988,6 +993,14 @@ export const appMachine = setup({
             ],
           },
         ],
+        /* ---- bâti 3D : les bâtiments du PICC en volumes autour du point visé, quand son calque est allumé ---- */
+        'buildings.changed': {
+          actions: [
+            assign({ view: ({ context, event }) => ({ ...context.view, overlays: { ...context.view.overlays, buildings: event.visible } }) }),
+            sendTo('viewer', ({ event }) => ({ type: 'viewer.buildingsChanged', visible: event.visible })),
+            'syncUrl',
+          ],
+        },
         'motorways.flyRequested': {
           actions: sendTo('viewer', ({ event }) =>
             ({ type: 'viewer.flyoverRequested', flyover: { ...scanFlyover(event.trace), orbit: false } })),

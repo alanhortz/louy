@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createActor, fromPromise } from 'xstate';
-import { covers, footprint, interior, isAerialView, isGroundObject, isSheltered, type Footprint } from '../src/domain/subtraction.ts';
+import { covers, footprint, interior, isAerialView, isGroundObject, isSheltered, outlineBox, type Footprint } from '../src/domain/subtraction.ts';
 import type { Scan } from '../src/domain/scans.ts';
 import { carveMachine, subtractionMachine, type CarveParams } from '../src/machines/subtraction.machine.ts';
 
@@ -45,11 +45,27 @@ describe('objet dans un bâtiment', () => {
     expect(isSheltered(path, new Float32Array([2, 100, 1.5]))).toBe(false);
   });
 
-  it('le dedans du bâtiment entoure le trajet, pas la cour au loin', () => {
-    const inner = interior(path);
+  it('le dedans couvre la pièce sous le toit et les abords du trajet, pas la cour ni le dessus du toit', () => {
+    // la pièce : le mur, et une cour vue par la fenêtre, de 6 à 10 m plus loin, sans toit
+    const room: number[] = [...wall()];
+    for (let x = 0; x < 4; x += 0.1) for (let z = 6; z < 10; z += 0.1) room.push(x, 100, z);
+    const roof: number[] = [];
+    for (let x = -1; x < 5; x += 0.25) for (let z = -1; z < 4; z += 0.25) roof.push(x, 105, z);
+    const inner = interior(path, footprint(new Float32Array(room)), new Float32Array(roof));
+    expect(covers(inner, 0.2, 102, 0.2)).toBe(true);
     expect(covers(inner, 2, 101.5, 2.5)).toBe(true);
-    expect(covers(inner, 2, 101.5, 10)).toBe(false);
-    expect(covers(inner, 2, 120, 1.5)).toBe(false);
+    expect(covers(inner, 2, 101, 8)).toBe(false);
+    expect(covers(inner, 0.2, 110, 0.2)).toBe(false);
+  });
+});
+
+describe('bloc qui délimite un objet', () => {
+  it('enveloppe le mur, d’aplomb, de son pied à son sommet', () => {
+    const box = outlineBox(footprint(wall()))!;
+    expect(box.length).toBeGreaterThan(4);
+    expect(box.width).toBeLessThan(2.5);
+    expect(box.height).toBeCloseTo(4, 0);
+    expect(box.x).toBeCloseTo(2, 0);
   });
 });
 
@@ -77,6 +93,8 @@ function start(inner: Footprint | null = null) {
           restore: (_, p: CarveParams) => { log.push(`rallume ${p.object}`); },
           hideObject: (_, p: CarveParams) => { log.push(`efface ${p.object}`); },
           showObject: (_, p: CarveParams) => { log.push(`montre ${p.object}`); },
+          showOutline: (_, p: CarveParams) => { log.push(`délimite ${p.object}`); },
+          hideOutline: (_, p: CarveParams) => { log.push(`efface la délimitation de ${p.object}`); },
         },
       }),
     },
@@ -151,39 +169,73 @@ describe('objet dans un bâtiment : le bâtiment l’emporte vu du dehors, tout 
   const outside = { x: 2, y: 101, z: 30 };
   const within = { x: 2, y: 101.5, z: 1.5 };
 
-  it('vu du dehors, l’objet s’efface ; la caméra entrée, il revient, sans rien creuser', async () => {
-    const { actor, log } = start(interior(path));
+  it('vu du dehors, l’objet s’efface ; la caméra entrée, il revient et remplace le drone', async () => {
+    const { actor, log } = start(interior(path, footprint(wall()), new Float32Array()));
     actor.send({ type: 'camera.moved', camera: outside });
     actor.send({ type: 'object.wanted', object: 'visage' });
     actor.send(loaded('visage'));
     actor.send({ type: 'view.shown', view: 'drone' });
     await settle();
-    expect(log).toEqual(['efface visage']);
+    expect(log).toEqual(['efface visage', 'délimite visage']);
     actor.send({ type: 'camera.moved', camera: within });
-    expect(log).toEqual(['efface visage', 'montre visage']);
+    expect(log).toEqual(['efface visage', 'délimite visage', 'efface la délimitation de visage', 'montre visage', 'creuse visage dans drone']);
     actor.send({ type: 'camera.moved', camera: { ...within, x: 2.2 } });
     actor.send({ type: 'camera.moved', camera: outside });
-    expect(log).toEqual(['efface visage', 'montre visage', 'efface visage']);
+    expect(log.slice(5)).toEqual(['rallume visage', 'efface visage', 'délimite visage']);
   });
 
-  it('caméra déjà dedans à l’arrivée de la vue : on ne touche à rien', async () => {
-    const { actor, log } = start(interior(path));
+  it('caméra déjà dedans à l’arrivée de la vue : l’objet remplace le drone tout de suite', async () => {
+    const { actor, log } = start(interior(path, footprint(wall()), new Float32Array()));
     actor.send({ type: 'camera.moved', camera: within });
     actor.send({ type: 'object.wanted', object: 'visage' });
     actor.send(loaded('visage'));
     actor.send({ type: 'view.shown', view: 'drone' });
     await settle();
-    expect(log).toEqual([]);
+    expect(log).toEqual(['creuse visage dans drone']);
   });
 
   it('la vue s’en va : l’objet revient', async () => {
-    const { actor, log } = start(interior(path));
+    const { actor, log } = start(interior(path, footprint(wall()), new Float32Array()));
     actor.send({ type: 'camera.moved', camera: outside });
     actor.send({ type: 'object.wanted', object: 'visage' });
     actor.send(loaded('visage'));
     actor.send({ type: 'view.shown', view: 'drone' });
     await settle();
     actor.send({ type: 'view.hidden', view: 'drone' });
-    expect(log).toEqual(['efface visage', 'montre visage']);
+    expect(log).toEqual(['efface visage', 'délimite visage', 'efface la délimitation de visage', 'montre visage']);
+  });
+});
+
+describe('indicateurs de chargement', () => {
+  it('l’objet n’est prêt qu’une fois raccordé au drone : après la soustraction, pas avant', async () => {
+    const log: string[] = [];
+    const actor = createActor(subtractionMachine.provide({
+      actors: {
+        carve: carveMachine.provide({
+          actors: { judge: fromPromise<Footprint | null, CarveParams>(async () => null) },
+          actions: {
+            subtract: (_, p: CarveParams) => { log.push(`creuse ${p.object}`); },
+            settled: (_, p: CarveParams) => { log.push(`prêt ${p.object}`); },
+          },
+        }),
+      },
+    })).start();
+    actor.send({ type: 'view.shown', view: 'drone' });
+    actor.send({ type: 'object.wanted', object: 'mur' });
+    expect(log).toEqual([]);
+    actor.send(loaded('mur'));
+    expect(log).toEqual([]);
+    await settle();
+    expect(log).toEqual(['creuse mur', 'prêt mur']);
+  });
+
+  it('sans vue aérienne, l’objet est prêt dès qu’il est affiché', () => {
+    const log: string[] = [];
+    const actor = createActor(subtractionMachine.provide({
+      actors: { carve: carveMachine.provide({ actions: { settled: (_, p: CarveParams) => { log.push(`prêt ${p.object}`); } } }) },
+    })).start();
+    actor.send({ type: 'object.wanted', object: 'mur' });
+    actor.send(loaded('mur'));
+    expect(log).toEqual(['prêt mur']);
   });
 });

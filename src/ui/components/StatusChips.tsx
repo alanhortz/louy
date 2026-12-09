@@ -45,7 +45,8 @@ export function StatusChips() {
       )}
       {scanBuild && (
         <span className="chip chip-progress" data-phase="loading" style={{ '--progress': scanBuild.fraction } as React.CSSProperties}>
-          {t(AERIAL_LABEL)} · {scanBuild.phase === 'loading' ? t('chips.scanDownloading') : t('chips.scanBuilding')} {Math.round(scanBuild.fraction * 100)} %
+          {t(AERIAL_LABEL)} · {scanBuild.phase === 'fitting' ? t('chips.scanFitting')
+            : `${scanBuild.phase === 'loading' ? t('chips.scanDownloading') : t('chips.scanBuilding')} ${Math.round(scanBuild.fraction * 100)} %`}
         </span>
       )}
       {outcome && <span className="chip">{outcome === 'copied' ? t('chips.linkCopied') : t('chips.shared')}</span>}

@@ -50,6 +50,11 @@ export default defineConfig({
         target: process.env.LOUY_EDGE ?? 'https://louy.be',
         changeOrigin: true,
       },
+      // contours du bâti 3D : le Worker les demande au PICC et les garde un mois
+      '^/edge/v1/bati/': {
+        target: process.env.LOUY_EDGE ?? 'https://louy.be',
+        changeOrigin: true,
+      },
     },
   },
 });

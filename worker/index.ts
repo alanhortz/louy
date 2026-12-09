@@ -37,6 +37,12 @@
  * note l'étape due et l'instant du dernier pas : si la chaîne s'arrête, chaque nouvelle demande de la tuile
  * fait un pas de plus, si bien que la préparation aboutit même sans que le Worker parvienne à s'appeler.
  *
+ * Et `/edge/v1/bati/<i>/<j>.json`, les contours des bâtiments du PICC sur une tuile de 128 m du viewer (le niveau le
+ * plus fin), réduits au centimètre et gardés un an : le PICC se met à jour, mais très rarement (voir src/domain/buildings.ts).
+ * Comme le relief exact, ils passent par des voies : jamais plus de BUILDING_LANES demandes au PICC à la fois ; sans
+ * voie libre, « 202, plus tard », et le viewer redemandera. Le cache se remplit ainsi au pas du SPW, pas à celui des
+ * visiteurs.
+ *
  * Enfin `/edge/v1/cameras/<identifiant>.jpg`, l'image d'une caméra routière : Trafiroutes
  * ne permet pas à un navigateur d'en lire les pixels, or le viewer en a besoin pour la
  * poser sur le relief. Elle est gardée deux minutes, la source la renouvelant toutes les six.
@@ -46,6 +52,7 @@
  */
 
 import { FLIGHT_CELL, flightDatesUrl } from '../src/domain/acquisition.ts';
+import { buildingsRequest, compactBuildings, parseBuildingsPath } from '../src/domain/buildings.ts';
 import { altitudeRequest, compactAltitudes, parseAltitudePath } from '../src/domain/altitudes.ts';
 import { assembleExactTile, encodeExactValues, encodeExactValuesByPosition, EXACT_STAGE_COUNT, EXACT_STAGES, exactStageRequest, parseExactPath, stageCoverage, type ExactTile } from '../src/domain/exactRelief.ts';
 import { CAMERA_EDGE_ROUTE, CAMERA_IMAGE_CACHE_SECONDS, cameraSourceUrl } from '../src/domain/cameraView.ts';
@@ -156,6 +163,62 @@ function altitudeUpstream(path: string): Upstream | null {
       },
     },
   };
+}
+
+/** Durée de vie des contours du bâti : un an. Le PICC est très stable ; le redemander plus souvent chargerait le SPW pour rien. */
+const BUILDINGS_CACHE = `public, max-age=${YEAR}, s-maxage=${YEAR}`;
+
+/** Contours des bâtiments d'une tuile : la couche des emprises du PICC, réduite aux anneaux, au centimètre. */
+function buildingsUpstream(path: string): Upstream | null {
+  const tile = parseBuildingsPath(path);
+  if (!tile) return null;
+  const { url, body } = buildingsRequest(tile);
+  return {
+    url,
+    form: body,
+    contentType: 'application/json',
+    cacheControl: BUILDINGS_CACHE,
+    reshape: {
+      contentType: 'application/json',
+      convert(text) {
+        try { const rings = compactBuildings(JSON.parse(text), tile); return rings && JSON.stringify(rings); } catch { return null; }
+      },
+    },
+  };
+}
+
+/**
+ * Voies du bâti : autant de demandes au PICC au plus en même temps (par point de présence). Une voie est tenue le
+ * temps de la demande, et se rend d'elle-même passé BUILDING_LANE_SECONDS si l'invocation s'est arrêtée en route.
+ */
+const BUILDING_LANES = 2;
+const BUILDING_LANE_SECONDS = 30;
+const buildingLaneKey = (origin: string, lane: number): Request => new Request(`${origin}${PREFIX}/bati/voie/${lane}`);
+
+/**
+ * Les contours du bâti d'une tuile : servis du cache quand ils y sont ; sinon demandés au PICC si une voie est libre,
+ * et « 202, plus tard » si elles sont toutes prises — rien ne part alors vers le SPW.
+ */
+async function buildingsRelay(route: string, url: URL, cache: Cache, context: ExecutionContext): Promise<Response | null> {
+  const upstream = buildingsUpstream(route);
+  if (!upstream) return null;
+  const key = new Request(url.origin + PREFIX + route);
+  const cached = await cache.match(key);
+  if (cached) return cached;
+  let lane = -1;
+  for (let k = 0; k < BUILDING_LANES && lane === -1; k++) if (!(await cache.match(buildingLaneKey(url.origin, k)))) lane = k;
+  if (lane === -1) return accepted();
+  const laneHeld = buildingLaneKey(url.origin, lane);
+  await cache.put(laneHeld, new Response(route, { headers: { 'Cache-Control': `public, max-age=${BUILDING_LANE_SECONDS}` } }));
+  try {
+    const refusals: string[] = [];
+    const response = await fetchUpstream(upstream, refusals);
+    if (!response) return refusal(502, `Le PICC n’a pas rendu ces bâtiments (${refusals.join(' ; ') || 'réponse inattendue'})`);
+    context.waitUntil(cache.put(key, response.clone()));
+    return response;
+  } finally {
+    context.waitUntil(cache.delete(laneHeld));
+  }
 }
 
 /** Noms de rues d'une dalle : la couche « Rues » d'ICAR, réduite à une ligne par rue. Hors de Wallonie, rien. */
@@ -295,6 +358,18 @@ async function release(origin: string, route: string, lane: number, cache: Cache
  * Une étape qui sort de l'emprise de l'image passe directement au second, et une étape tout entière au-delà ne
  * demande rien. `null` si le SPW n'a pas répondu.
  */
+/** Refus d'une étape vide avant de l'accepter : assez pour passer un SPW saturé, pas assez pour le presser. */
+const EMPTY_TRIES = 3;
+
+/** Compte un refus de plus pour cette étape vide ; vrai quand elle en a eu assez et doit être acceptée. */
+async function emptyAccepted(stage: Request, cache: Cache): Promise<boolean> {
+  const key = new Request(`${stage.url}&vide`);
+  const tries = Number(await (await cache.match(key))?.text() ?? '0') + 1;
+  if (tries > EMPTY_TRIES) return true;
+  await cache.put(key, new Response(String(tries), { headers: { 'Cache-Control': 'public, max-age=86400' } }));
+  return false;
+}
+
 async function stageValues(tile: ExactTile, stage: number, key: Request, cache: Cache): Promise<Uint16Array | null> {
   const kept = await cache.match(key);
   if (kept) return new Uint16Array(await kept.arrayBuffer());
@@ -310,6 +385,11 @@ async function stageValues(tile: ExactTile, stage: number, key: Request, cache: 
     const placed = await identify(exactStageRequest(tile, stage, true));
     if (placed === null) return null;
     try { values = encodeExactValuesByPosition(JSON.parse(placed), tile, stage); } catch { return null; }
+    // une étape dans l'image du LiDAR qui revient entièrement vide : le plus souvent, le SPW n'a pas répondu
+    // (surchargé, interrompu). Gardée, elle trouerait la tuile pour toujours — des murs noirs dans la carte. On ne
+    // la garde pas : la chaîne s'arrête et reprendra plus tard, au pas des visites. Au bout de EMPTY_TRIES refus, on
+    // l'accepte : c'est alors vraisemblablement une zone sans mesure (au-delà de la frontière, dans l'emprise).
+    if (coverage === 'all' && values.every((v) => v === 0) && !(await emptyAccepted(key, cache))) return null;
   }
   await cache.put(key, binary(values, STAGE_CACHE));
   return values;
@@ -465,6 +545,8 @@ async function relay(request: Request, env: Env, context: ExecutionContext): Pro
   const cache = (caches as unknown as { default: Cache }).default;
   const exact = await reliefRelay(route, url, cache, env, context);
   if (exact) return exact;
+  const buildings = await buildingsRelay(route, url, cache, context);
+  if (buildings) return buildings;
   const upstream = tileUpstream(route) ?? flightsUpstream(route)
     ?? streetCellUpstream(route) ?? streetSearchUpstream(route) ?? vesselsUpstream(route) ?? cameraUpstream(route) ?? altitudeUpstream(route);
   if (!upstream) return refusal(404, 'Ressource inconnue');

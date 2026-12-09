@@ -41,6 +41,11 @@ export class MapControls {
     this.autoRotate = 0;
     /** Angle restant a parcourir en orbite, en radians ; Infinity = sans fin. */
     this.autoRotateBudget = Infinity;
+    /**
+     * Altitude du centre de l'orbite, quand elle tourne autour d'un objet a un etage : la cible y reste au
+     * lieu d'epouser le relief, le temps de l'orbite.
+     */
+    this.orbitAltitude = null;
     /** Appele quand l'orbite a parcouru tout son angle. */
     this.onAutoRotateEnd = () => {};
     /** Appele a chaque geste de l'utilisateur (pointeur, molette, clavier). */
@@ -197,6 +202,7 @@ export class MapControls {
   /** Recentre la vue sur un point donne en coordonnees monde. */
   goTo(x, z, distance, { azimuth = this.azimuth, polar = this.polar } = {}) {
     this.target.set(x, this.target.y, z);
+    this.orbitAltitude = null;
     this.distance = MathUtils.clamp(distance, this.minDistance, this.maxDistance);
     this.azimuth = azimuth;
     this.polar = MathUtils.clamp(polar, this.minPolar, this.maxPolar);
@@ -226,6 +232,7 @@ export class MapControls {
       this.autoRotateBudget -= Math.abs(step);
       if (this.autoRotateBudget <= 0) {
         this.autoRotate = 0;
+        this.orbitAltitude = null;
         this.onAutoRotateEnd();
       }
     }
@@ -263,7 +270,9 @@ export class MapControls {
     }
 
     // la cible epouse doucement le relief, pour garder une navigation naturelle
-    if (this.groundProbe) {
+    if (this.orbitAltitude !== null) {
+      this.target.y += (this.orbitAltitude - this.target.y) * Math.min(1, 3 * dt);
+    } else if (this.groundProbe) {
       const g = this.groundProbe(this.target.x, this.target.z);
       if (g !== null && Number.isFinite(g)) {
         this.target.y += (g - this.target.y) * Math.min(1, 3 * dt);
