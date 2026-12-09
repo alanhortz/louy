@@ -139,7 +139,7 @@ describe('vue partageable', () => {
     expect(decodeView(off).overlays.survival).toBe(false);
     expect([decodeView(off).overlays.scans, decodeView(off).overlays.objects]).toEqual([false, false]);
     const onlyObjects = encodeView({ ...view, overlays: { ...view.overlays, scans: false } });
-    expect(onlyObjects).toContain('o=codftrbmsnkwvux');
+    expect(onlyObjects).toContain('o=codftrbmsnkwvuhx');
     expect([decodeView(onlyObjects).overlays.scans, decodeView(onlyObjects).overlays.objects]).toEqual([false, true]);
   });
 
