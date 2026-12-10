@@ -16,7 +16,7 @@ const RETENTION_DAYS = RETENTION_MS / 86_400_000;
 export function AboutPanel() {
   const { t } = useTranslation();
   const l = useLocalized();
-  const scans = useSelector(useLayer<Scan>(AERIAL_LAYER), (snapshot) => snapshot.context.items);
+  const scans = useSelector(useLayer<Scan>(AERIAL_LAYER), (snapshot) => snapshot.context.items.filter((scan) => !scan.unlisted));
   const scanned = useSelector(useLayer<Scan>(OBJECTS_LAYER), (snapshot) => snapshot.context.items);
   const survival = useSelector(useLayer<Scan>(SURVIVAL_LAYER), (snapshot) => snapshot.context.items);
   const fun = useSelector(useLayer<Scan>(FUN_LAYER), (snapshot) => snapshot.context.items);

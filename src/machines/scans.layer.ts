@@ -63,7 +63,8 @@ export const aerialLayer: SelectionLayerSpec<Scan> = {
   load: async (signal) => placeScans(await loadScans(signal)),
   // une œuvre de rue qui est un lieu reste un élément de l'imagerie (dessin, fiche, visite), mais son marqueur est dans le
   // calque Street art
-  markers: (scans, { selectedId, keptIds }) => scans.filter((scan) => !isArtPlace(scan)).map((scan): ScanFeature => ({
+  // un lieu hors liste n'a pas de marqueur : seul un lien direct l'ouvre
+  markers: (scans, { selectedId, keptIds }) => scans.filter((scan) => !isArtPlace(scan) && !scan.unlisted).map((scan): ScanFeature => ({
     ...toFeature(scan),
     // seul un lieu dessiné dans la carte — sélectionné ou gardé affiché — peut masquer son propre marqueur
     ...(scan.id === selectedId || keptIds.includes(scan.id) ? { minDistance: MARKER_CLEARANCE } : {}),

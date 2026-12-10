@@ -411,6 +411,32 @@
     }
   },
   {
+    "id": "ecole-du-graffiti-drone-flux",
+    "name": "L’école du graffiti — vue de drone en streaming (essai), Liège",
+    "x": 733753.1,
+    "y": 646565.6,
+    "marker": {
+      "x": 733716.2,
+      "y": 646600.2
+    },
+    "splats": "/scans/rad/ecole-du-graffiti-drone/ecole-du-graffiti-drone-lod.rad",
+    "paged": true,
+    "unlisted": true,
+    "note": "Essai : la même vue de drone, diffusée en continu par blocs (arbre de détail de Spark).",
+    "credit": {
+      "author": "HugoStride",
+      "title": "Urbex #90 L'école du graffiti",
+      "url": "https://www.youtube.com/watch?v=hSMXtrNiBRU",
+      "licence": "© HugoStride, avec son accord"
+    },
+    "view": {
+      "x": 733753.6,
+      "y": 646565.2,
+      "height": 100,
+      "azimuth": 252
+    }
+  },
+  {
     "id": "ecole-du-graffiti-drone",
     "name": "L’école du graffiti — vue de drone, Liège",
     "i18n": {

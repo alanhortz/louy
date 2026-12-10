@@ -38,7 +38,8 @@ function DrawnPanel({ name }: { name: string }) {
   const kind = KINDS[name]!;
   const layer = useLayer<Scan>(name);
   const feed = useSelector(layer, layerFeed);
-  const scans = useSelector(layer, (snapshot) => snapshot.context.items);
+  // un lieu hors liste ne s'ouvre que par un lien direct
+  const scans = useSelector(layer, (snapshot) => snapshot.context.items.filter((item) => !(item as { unlisted?: boolean }).unlisted));
   const scan = useSelector(layer, layerSelection);
   const kept = useSelector(layer, layerKept);
   const enabled = feed !== 'off';

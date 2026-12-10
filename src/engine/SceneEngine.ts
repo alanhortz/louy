@@ -756,7 +756,8 @@ export class SceneEngine {
    * touche le marqueur, tout vient du cache du navigateur.
    */
   preloadScans(scans: readonly Scan[]): void {
-    this.#preload = scans.flatMap((scan) => (scan.splats ? [scan.splats] : []));
+    // un arbre de détail en blocs se diffuse à la demande : rien à télécharger d'avance
+    this.#preload = scans.flatMap((scan) => (scan.splats && !scan.paged ? [scan.splats] : []));
     this.#wake();
   }
 

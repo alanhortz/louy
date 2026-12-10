@@ -202,6 +202,8 @@ export class SplatLayer {
       // un tracé couvre des centaines de kilomètres : ses positions ne tiennent pas dans l'encodage compact ;
       // un objet au centimètre non plus : en demi-précision, l'altitude n'a qu'un pas de 6 cm
       ...(scan.trace || scan.fine ? { extSplats: true } : {}),
+      // un arbre de détail en blocs : Spark le diffuse en continu, selon la vue
+      ...(scan.paged ? { paged: true } : {}),
       onProgress: (event) => {
         if (!event.lengthComputable || this.#meshes.get(scan.id) !== mesh) return;
         const fraction = event.loaded / event.total;
@@ -229,7 +231,13 @@ export class SplatLayer {
   #arrived(scan: Scan, mesh: SplatMesh): void {
     if (this.#meshes.get(scan.id) !== mesh) return;
     this.#arriving.delete(scan.id);
-    if (this.#previews.has(scan.id)) {
+    if (scan.paged) {
+      // diffusé en continu : il s'affine de lui-même autour de la vue, sans apparition animée qui le masquerait
+      mesh.visible = true;
+      this.#loaded.add(scan.id);
+      this.#shown(scan.id, mesh);
+      this.#onDirty();
+    } else if (this.#previews.has(scan.id)) {
       this.#closePreview(scan.id);
       mesh.visible = true;
       this.#loaded.add(scan.id);

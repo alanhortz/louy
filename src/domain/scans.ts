@@ -111,6 +111,17 @@ export interface Scan {
    */
   marker?: { x: number; y: number };
   /**
+   * Le fichier de splats est un arbre de détail découpé en blocs (`.rad` de Spark, fabriqué par `build-lod
+   * --rad-chunked`) : il est diffusé en continu — une version grossière tout de suite, le détail autour de la vue
+   * ensuite —, sans aperçu ni apparition animée.
+   */
+  paged?: boolean;
+  /**
+   * Le lieu n'est proposé nulle part — ni marqueur, ni liste, ni crédits — : seul un lien direct (`sel=scans:<id>`)
+   * l'ouvre. Pour un essai publié sans être annoncé.
+   */
+  unlisted?: boolean;
+  /**
    * Altitude du sol de l'objet, en mètres, quand il n'est pas sur le relief : une pièce filmée à un étage. Son
    * marqueur est posé à cette hauteur, et non sur le relief LiDAR, qui en donne le toit.
    */
